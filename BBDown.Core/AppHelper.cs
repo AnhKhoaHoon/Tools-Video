@@ -18,7 +18,7 @@ static class AppHelper
     private static readonly string brand = "M2012K11AC";
     private static readonly string model = "Build/RKQ1.200826.002";
     private static readonly string appVer = "7.32.0";
-    private static readonly int build = 7320200; // 新版才能抓到配音
+    private static readonly int build = 7320200; // Phiên bản mới mới lấy được lồng tiếng
     private static readonly string channel = "xiaomi_cn_tv.danmaku.bili_zm20200902";
     private static readonly Network.Types.TYPE networkType = Network.Types.TYPE.Wifi;
     private static readonly string networkOid = "46007";
@@ -45,7 +45,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// 发起请求并返回响应报文(protobuf -> json)
+    /// Gửi yêu cầu và trả về response (protobuf -> json)
     /// </summary>
     /// <param name="epId"></param>
     /// <param name="cid"></param>
@@ -58,11 +58,11 @@ static class AppHelper
         var headers = GetHeader(appkey);
         LogDebug("App-Req-Headers: {0}", JsonSerializer.Serialize(headers, JsonContext.Default.DictionaryStringString));
         byte[] data;
-        // 只有pgc接口才有配音和片头尾信息
+        // Chỉ giao diện pgc mới có lồng tiếng và thông tin đoạn đầu/cuối
         if (bangumi)
         {
             if (!(string.IsNullOrEmpty(encoding) || encoding == "HEVC"))
-                LogWarn("APP的番剧不支持 HEVC 以外的编码");
+                LogWarn("APP bangumi không hỗ trợ mã hóa ngoài HEVC");
             var body = GetPayload(Convert.ToInt64(epId), Convert.ToInt64(cid), Convert.ToInt64(qn), PlayViewReq.Types.CodeType.Code265);
             data = await GetPostResponseAsync(API2, body, headers);
         }
@@ -78,7 +78,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// 将protobuf转换成网页那种json 这样就不用修改之前的解析逻辑了
+    /// Chuyển đổi protobuf sang json kiểu web để không cần sửa logic phân tích trước đó
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -218,15 +218,15 @@ static class AppHelper
             Spmid = "main.ugc-video-detail.0.0",
             FromSpmid = "main.my-history.0.0",
             PreferCodecType = codec,
-            Download = 0, //0:播放 1:flv下载 2:dash下载
-            ForceHost = 2 //0:允许使用ip 1:使用http 2:使用https
+            Download = 0, //0:phát lại 1:tải flv 2:tải dash
+            ForceHost = 2 //0:cho phép dùng ip 1:dùng http 2:dùng https
         };
         LogDebug("PayLoadPlain: {0}", JsonSerializer.Serialize(obj, JsonContext.Default.PlayViewReq));
         return PackMessage(obj.ToByteArray());
     }
 
 
-    #region 生成Headers相关方法
+    #region Các phương thức tạo Headers
 
     private static Dictionary<string, string> GetHeader(string appkey)
     {
@@ -317,10 +317,10 @@ static class AppHelper
     #endregion
 
     /// <summary>
-    /// 读取gRPC响应流 通过前5字节信息 解析/解压后面的报文体
+    /// Đọc luồng phản hồi gRPC, phân tích/giải nén phần thân báo qua 5 byte đầu tiên
     /// </summary>
     /// <param name="data"></param>
-    /// <returns>字节流</returns>
+    /// <returns>Byte stream</returns>
     public static byte[] ReadMessage(byte[] data)
     {
         byte first;
@@ -330,7 +330,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// 读取报文长度
+    /// Đọc độ dài báo
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -343,7 +343,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// 给请求载荷添加头部信息
+    /// Thêm thông tin header cho payload yêu cầu
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -363,7 +363,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// gzip压缩
+    /// Nén gzip
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -378,7 +378,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// gzip解压
+    /// Giải nén gzip
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>

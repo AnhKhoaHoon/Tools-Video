@@ -5,44 +5,44 @@ namespace BBDown.Core.Entity;
 public class VInfo
 {
     /// <summary>
-    /// 视频标题
+    /// Tiêu đề video
     /// </summary>
     public required string Title { get; set; }
 
     /// <summary>
-    /// 视频描述
+    /// Mô tả video
     /// </summary>
     public required string Desc { get; set; }
 
     /// <summary>
-    /// 视频封面
+    /// Ảnh bìa video
     /// </summary>
     public required string Pic { get; set; }
 
     /// <summary>
-    /// 视频发布时间
+    /// Thời gian đăng video
     /// </summary>
     public required long PubTime { get; set; }
     public bool IsBangumi { get; set; }
     public bool IsCheese { get; set; }
 
     /// <summary>
-    /// 番剧是否完结
+    /// Bangumi đã hoàn thành chưa
     /// </summary>
     public bool IsBangumiEnd { get; set; }
 
     /// <summary>
-    /// 视频index 用于番剧或课程判断当前选择的是第几集
+    /// Index video dùng để xác định tập hiện tại cho bangumi hoặc khóa học
     /// </summary>
     public string? Index { get; set; }
 
     /// <summary>
-    /// 视频分P信息
+    /// Thông tin phần video
     /// </summary>
     public required List<Page> PagesInfo { get; set; }
 
     /// <summary>
-    /// 是否为互动视频
+    /// Có phải video tương tác không
     /// </summary>
     public bool IsSteinGate { get; set; }
 }
