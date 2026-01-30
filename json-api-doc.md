@@ -1,137 +1,137 @@
-# JSON API文档
+# Tài liệu JSON API
 
 ## API
 
-如果以服务器模式启动BBDown，BBDown会在本地启动一个http server，该服务器有以下API：
+Nếu khởi động BBDown ở chế độ server, BBDown sẽ khởi động một http server tại máy cục bộ, server này có các API sau:
 
-### 获取任务列表
+### Lấy danh sách tác vụ
 **Endpoint:** `/get-tasks/`
 
 **Method:** GET
 
-**Description:** 获取所有任务的列表，包括正在运行的任务和已完成的任务。
+**Mô tả:** Lấy danh sách tất cả tác vụ, bao gồm tác vụ đang chạy và tác vụ đã hoàn thành.
 
-**Response:** JSON格式的`DownloadTaskCollection`。
+**Response:** `DownloadTaskCollection` dạng JSON.
 
-### 获取正在运行的任务列表
+### Lấy danh sách tác vụ đang chạy
 **Endpoint:** `/get-tasks/running`
 
 **Method:** GET
 
-**Description:** 获取所有正在运行的任务的列表。
+**Mô tả:** Lấy danh sách tất cả tác vụ đang chạy.
 
-**Response:** JSON格式的`List<DownloadTask>`, 正在运行的任务列表。
+**Response:** `List<DownloadTask>` dạng JSON, danh sách tác vụ đang chạy.
 
-### 获取已完成的任务列表
+### Lấy danh sách tác vụ đã hoàn thành
 **Endpoint:** `/get-tasks/finished`
 
 **Method:** GET
 
-**Description:** 获取所有已完成的任务的列表。
+**Mô tả:** Lấy danh sách tất cả tác vụ đã hoàn thành.
 
-**Response:**  JSON格式的`List<DownloadTask>`, 已完成的任务列表。
+**Response:** `List<DownloadTask>` dạng JSON, danh sách tác vụ đã hoàn thành.
 
-### 获取特定任务
+### Lấy tác vụ cụ thể
 **Endpoint:** `/get-tasks/{id}`
 
 **Method:** GET
 
-**Description:** 获取特定任务的详细信息，根据视频的AID。
+**Mô tả:** Lấy thông tin chi tiết của một tác vụ cụ thể, dựa trên AID của video.
 
 **Parameters:**
-- `{id}` (路径参数): 视频的AID
+- `{id}` (tham số đường dẫn): AID của video
 
-**Response:** 如果找到匹配的任务，将返回JSON格式的`DownloadTask`。如果未找到匹配的任务，将返回404 Not Found。
+**Response:** Nếu tìm thấy tác vụ khớp, sẽ trả về `DownloadTask` dạng JSON. Nếu không tìm thấy, sẽ trả về 404 Not Found.
 
-### 添加任务
+### Thêm tác vụ
 **Endpoint:** `/add-task`
 
 **Method:** POST
 
-**Description:** 向任务列表中添加新任务。
+**Mô tả:** Thêm tác vụ mới vào danh sách tác vụ.
 
-**Request Body:** JSON格式的任务信息，需要符合`MyOption`数据结构。并不要求带有MyOption中的每一个字段，只需要有`Url`字段就够了。
+**Request Body:** Thông tin tác vụ dạng JSON, cần tuân theo cấu trúc dữ liệu `MyOption`. Không cần cung cấp tất cả các trường trong MyOption, chỉ cần có trường `Url` là đủ.
 
 **Response:**
-- 如果请求有效并成功添加任务，将返回200 OK。
-- 如果请求无效，将返回400 Bad Request，并附带错误消息`"输入有误"`。
+- Nếu yêu cầu hợp lệ và thêm tác vụ thành công, sẽ trả về 200 OK.
+- Nếu yêu cầu không hợp lệ, sẽ trả về 400 Bad Request, kèm thông báo lỗi `"Đầu vào không hợp lệ"`.
 
-### 移除已完成的任务
+### Xóa các tác vụ đã hoàn thành
 **Endpoint:** `/remove-finished`
 
 **Method:** GET
 
-**Description:** 移除所有已完成的任务
+**Mô tả:** Xóa tất cả các tác vụ đã hoàn thành
 
 **Response:**
-- 返回200 OK。
+- Trả về 200 OK.
 
-### 移除已完成的任务
+### Xóa các tác vụ thất bại
 **Endpoint:** `/remove-finished/failed`
 
 **Method:** GET
 
-**Description:** 移除所有已完成但是失败(`IsSuccessful == false`)的任务
+**Mô tả:** Xóa tất cả các tác vụ đã hoàn thành nhưng thất bại (`IsSuccessful == false`)
 
 **Response:**
-- 返回200 OK。
+- Trả về 200 OK.
 
-### 移除特定已完成的任务
+### Xóa tác vụ đã hoàn thành cụ thể
 **Endpoint:** `/remove-finished/{id}`
 
 **Method:** GET
 
-**Description:** 移除特定已完成的任务，根据视频的AID。
+**Mô tả:** Xóa một tác vụ đã hoàn thành cụ thể, dựa trên AID của video.
 
 **Parameters:**
-- `{id}` (路径参数): 视频的AID
+- `{id}` (tham số đường dẫn): AID của video
 
 **Response:**
-- 无论是否能找到对应ID的任务，均返回200 OK。
+- Bất kể có tìm thấy tác vụ với ID tương ứng hay không, đều trả về 200 OK.
 
-## 数据结构
+## Cấu trúc dữ liệu
 
-### `DownloadTask` 数据结构
-`DownloadTask` 数据结构表示一个下载任务的信息。
+### Cấu trúc dữ liệu `DownloadTask`
+Cấu trúc dữ liệu `DownloadTask` biểu diễn thông tin của một tác vụ tải xuống.
 
-**属性：**
-- `Aid` `<string>`: 视频解析出的Aid，用作正在下载中的任务的唯一标识符，已完成任务中允许重复存在
-- `Url` `<string>`: 下载任务请求时的URL，不一定需要完整的URL，命令行支持的`av|bv|BV|ep|ss`都可以在这里使用。
-- `TaskCreateTime` `<long>`: 任务创建时间，Unix时间戳，精确到秒，本机时区。
-- `Title` `<string?>`: 视频的标题。
-- `Pic` `<string?>`: 视频的封面图片链接。
-- `VideoPubTime` `<long?>`: 视频发布时间，Unix时间戳，精确到秒。
-- `TaskFinishTime` `<long?>`: 任务完成时间，Unix时间戳，精确到秒，本机时区。
-- `Progress` `<double>`: 任务的下载进度，为0-1区间范围的小数。
-- `DownloadSpeed` `<double>`: 下载速度, 单位为Byte/s。下载中时为最后一次更新的实时速度，下载完成后为平均速度。
-- `TotalDownloadedBytes` `<double>`: 总下载字节(Byte)数，完成后的数字比实际文件偏小。
-- `IsSuccessful` `<bool>`: 标识任务是否成功完成。
+**Thuộc tính:**
+- `Aid` `<string>`: Aid được phân tích từ video, dùng làm định danh duy nhất cho tác vụ đang tải, cho phép trùng lặp trong các tác vụ đã hoàn thành
+- `Url` `<string>`: URL khi yêu cầu tác vụ tải, không nhất thiết phải là URL đầy đủ, các định dạng `av|bv|BV|ep|ss` mà dòng lệnh hỗ trợ đều có thể sử dụng ở đây.
+- `TaskCreateTime` `<long>`: Thời gian tạo tác vụ, Unix timestamp, chính xác đến giây, múi giờ cục bộ.
+- `Title` `<string?>`: Tiêu đề của video.
+- `Pic` `<string?>`: Link ảnh bìa của video.
+- `VideoPubTime` `<long?>`: Thời gian phát hành video, Unix timestamp, chính xác đến giây.
+- `TaskFinishTime` `<long?>`: Thời gian hoàn thành tác vụ, Unix timestamp, chính xác đến giây, múi giờ cục bộ.
+- `Progress` `<double>`: Tiến độ tải xuống của tác vụ, là số thập phân trong khoảng 0-1.
+- `DownloadSpeed` `<double>`: Tốc độ tải, đơn vị Byte/s. Khi đang tải là tốc độ thực tế lần cập nhật cuối, sau khi hoàn thành là tốc độ trung bình.
+- `TotalDownloadedBytes` `<double>`: Tổng số byte (Byte) đã tải, số sau khi hoàn thành sẽ nhỏ hơn kích thước file thực tế một chút.
+- `IsSuccessful` `<bool>`: Đánh dấu tác vụ có hoàn thành thành công hay không.
 
-### `DownloadTaskCollection` 数据结构
-`DownloadTaskCollection` 数据结构包含两个列表，分别表示正在运行的任务和已完成的任务。
+### Cấu trúc dữ liệu `DownloadTaskCollection`
+Cấu trúc dữ liệu `DownloadTaskCollection` chứa hai danh sách, lần lượt biểu diễn các tác vụ đang chạy và các tác vụ đã hoàn thành.
 
-**属性：**
-- `Running` `<List<DownloadTask>>`: 包含正在运行的任务的列表，每个元素都是 `DownloadTask` 数据结构。
-- `Finished` `<List<DownloadTask>>`: 包含已完成的任务的列表，每个元素都是 `DownloadTask` 数据结构。
+**Thuộc tính:**
+- `Running` `<List<DownloadTask>>`: Danh sách chứa các tác vụ đang chạy, mỗi phần tử là cấu trúc dữ liệu `DownloadTask`.
+- `Finished` `<List<DownloadTask>>`: Danh sách chứa các tác vụ đã hoàn thành, mỗi phần tử là cấu trúc dữ liệu `DownloadTask`.
 
-### `MyOption` 数据结构
+### Cấu trúc dữ liệu `MyOption`
 
-参考[BBDown/MyOption.cs](./BBDown/MyOption.cs)。属性和命令行参数几乎是一一对应的，相应的值填写使用命令行会使用的值即可。这个结构会随着版本变化，请参考对应版本时候的文件。
+Tham khảo [BBDown/MyOption.cs](./BBDown/MyOption.cs). Các thuộc tính gần như tương ứng 1-1 với tham số dòng lệnh, điền giá trị tương ứng như khi sử dụng dòng lệnh. Cấu trúc này sẽ thay đổi theo phiên bản, vui lòng tham khảo file tương ứng với phiên bản cụ thể.
 
-### 注意事项
-- 由于BBDown的下载进度回报频率所限，`TotalDownloadedBytes`会比实际下载的文件略低，大概会少等效于1秒下载速度的文件体积，如果文件本身就非常小那这个数字偏差会较大。
-- BBDown目前内部机制没有太好的方法取消单个下载任务，因此目前任务提交以后只能等任务失败或者完成。
-- 目前服务器没有对同时执行的下载任务数量做任何限制，如果短时间频繁添加任务就会同时执行相当数量的下载任务，需要小心注意不要耗尽资源。未来考虑添加下载队列。
+### Lưu ý
+- Do hạn chế về tần suất báo cáo tiến độ tải của BBDown, `TotalDownloadedBytes` sẽ thấp hơn một chút so với file thực tế đã tải, khoảng bằng dung lượng tải trong 1 giây, nếu file rất nhỏ thì sai số sẽ lớn hơn.
+- Cơ chế nội bộ hiện tại của BBDown chưa có cách tốt để hủy một tác vụ tải riêng lẻ, do đó hiện tại sau khi gửi tác vụ chỉ có thể chờ tác vụ thất bại hoặc hoàn thành.
+- Hiện tại server không giới hạn số lượng tác vụ tải đồng thời, nếu thêm tác vụ liên tục trong thời gian ngắn sẽ có nhiều tác vụ chạy đồng thời, cần chú ý để không làm cạn kiệt tài nguyên. Tương lai sẽ xem xét thêm hàng đợi tải.
 
-### 使用例
+### Ví dụ sử dụng
 
-#### 用BV号添加任务
+#### Thêm tác vụ bằng mã BV
 
 ```shell
 curl -X POST -H 'Content-Type: application/json' -d '{ "Url": "BV1qt4y1X7TW" }' http://localhost:58682/add-task
 ```
 
-#### 下载到指定目录
+#### Tải vào thư mục chỉ định
 
 Windows:
 ```shell
