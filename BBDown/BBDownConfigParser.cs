@@ -19,7 +19,7 @@ internal static class BBDownConfigParser
                 : Path.Combine(Program.APP_DIR, "BBDown.config");
             if (File.Exists(configPath))
             {
-                Log($"加载配置文件: {configPath}");
+                Log($"Tải file cấu hình: {configPath}");
                 var configArgs = File
                     .ReadAllLines(configPath)
                     .Where(s => !string.IsNullOrEmpty(s) && !s.StartsWith('#'))
@@ -48,13 +48,13 @@ internal static class BBDownConfigParser
                     }
                 }
 
-                //命令行的优先级>配置文件优先级
-                LogDebug("新的命令行参数: " + string.Join(" ", newArgsList));
+                //Ưu tiên dòng lệnh > ưu tiên file cấu hình
+                LogDebug("Tham số dòng lệnh mới: " + string.Join(" ", newArgsList));
             }
         }
         catch (Exception)
         {
-            LogError("配置文件读取异常，忽略");
+            LogError("Lỗi đọc file cấu hình, bỏ qua");
         }
     }
 }

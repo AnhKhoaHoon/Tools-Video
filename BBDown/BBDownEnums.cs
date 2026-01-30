@@ -11,10 +11,10 @@ public enum BBDownDanmakuFormat
 
 public static class BBDownDanmakuFormatInfo
 {
-    // 默认
+    // Mặc định
     public static BBDownDanmakuFormat[] DefaultFormats = [BBDownDanmakuFormat.Xml, BBDownDanmakuFormat.Ass];
     public static string[] DefaultFormatsNames = DefaultFormats.Select(f => f.ToString().ToLower()).ToArray();
-    // 可选项
+    // Tùy chọn
     public static string[] AllFormatNames = Enum.GetNames(typeof(BBDownDanmakuFormat)).Select(f => f.ToLower()).ToArray();
 
     public static BBDownDanmakuFormat FromFormatName(string formatName)

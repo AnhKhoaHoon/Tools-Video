@@ -62,7 +62,7 @@ public class BBDownApiServer
             if (!bindingResult.IsValid)
             {
                 //var exception = bindingResult.Exception;
-                return Results.BadRequest("输入有误");
+                return Results.BadRequest("Đầu vào không hợp lệ");
             }
             var req = bindingResult.Result;
             _ = AddDownloadTaskAsync(req)
@@ -82,7 +82,7 @@ public class BBDownApiServer
                     }
                     catch (System.Exception e)
                     {
-                        Logger.LogDebug("回调失败", e.Message);
+                        Logger.LogDebug("Callback thất bại", e.Message);
                     }
                  });
             return Results.Ok();
@@ -102,8 +102,8 @@ public class BBDownApiServer
         {
             Console.BackgroundColor = ConsoleColor.Red;
             Console.ForegroundColor = ConsoleColor.White;
-            Console.WriteLine($"{url}不是合法的http URL，url示例：http://0.0.0.0:5000");
-            Console.WriteLine("如果您需要https，请额外配置反向代理");
+            Console.WriteLine($"{url} không phải là URL http hợp lệ, ví dụ URL: http://0.0.0.0:5000");
+            Console.WriteLine("Nếu bạn cần https, vui lòng cấu hình reverse proxy");
             Console.ResetColor();
             Console.WriteLine();
             Thread.Sleep(1);
@@ -137,9 +137,9 @@ public class BBDownApiServer
         {
             Console.BackgroundColor = ConsoleColor.Red;
             Console.ForegroundColor = ConsoleColor.White;
-            Console.WriteLine($"{aid}下载失败");
+            Console.WriteLine($"{aid} tải xuống thất bại");
             var msg = Config.DEBUG_LOG ? e.ToString() : e.Message;
-            Console.Write($"{msg}{Environment.NewLine}请尝试升级到最新版本后重试!");
+            Console.Write($"{msg}{Environment.NewLine}Vui lòng thử nâng cấp lên phiên bản mới nhất và thử lại!");
             Console.ResetColor();
             Console.WriteLine();
         }

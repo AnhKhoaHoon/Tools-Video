@@ -28,8 +28,8 @@ static partial class BBDownUtil
             string latestVer = redirectUrl.Replace("https://github.com/nilaoda/BBDown/releases/tag/", "");
             if (nowVer != latestVer && !latestVer.StartsWith("https"))
             {
-                Console.Title = $"发现新版本：{latestVer}";
-                LogColor($"发现新版本：{latestVer}");
+                Console.Title = $"Phát hiện phiên bản mới: {latestVer}";
+                LogColor($"Phát hiện phiên bản mới: {latestVer}");
             }
         }
         catch (Exception)
@@ -46,7 +46,7 @@ static partial class BBDownUtil
             if (input.Contains("b23.tv"))
             {
                 string tmp = await GetWebLocationAsync(input);
-                if (tmp == input) throw new Exception("无限重定向");
+                if (tmp == input) throw new Exception("Chuyển hướng vô hạn");
                 input = tmp;
             }
             if (input.Contains("video/av"))
@@ -80,12 +80,12 @@ static partial class BBDownUtil
                 string epId = await GetEpIdByBangumiSSIdAsync(SsRegex().Match(input).Groups[1].Value);
                 avid = $"ep:{epId}";
             }
-            else if (input.Contains("/medialist/") && input.Contains("business_id=") && input.Contains("business=space_collection")) // 列表类型是合集
+            else if (input.Contains("/medialist/") && input.Contains("business_id=") && input.Contains("business=space_collection")) // Loại danh sách là bộ sưu tập
             {
                 string bizId = GetQueryString("business_id", input);
                 avid = $"listBizId:{bizId}";
             }
-            else if (input.Contains("/medialist/") && input.Contains("business_id=") && input.Contains("business=space_series")) // 列表类型是系列
+            else if (input.Contains("/medialist/") && input.Contains("business_id=") && input.Contains("business=space_series")) // Loại danh sách là series
             {
                 string bizId = GetQueryString("business_id", input);
                 avid = $"seriesBizId:{bizId}";
@@ -100,14 +100,14 @@ static partial class BBDownUtil
                 string bizId = GetQueryString("sid", input);
                 avid = $"seriesBizId:{bizId}";
             }
-            // 新版个人空间合集/系列链接兼容：
-            // 例如：
-            //   合集: https://space.bilibili.com/392959666/lists/1560264?type=season
-            //   系列: https://space.bilibili.com/392959666/lists/1560264?type=series
+            // Tương thích link bộ sưu tập/series trang cá nhân phiên bản mới:
+            // Ví dụ:
+            //   Bộ sưu tập: https://space.bilibili.com/392959666/lists/1560264?type=season
+            //   Series: https://space.bilibili.com/392959666/lists/1560264?type=series
             else if (input.Contains("/space.bilibili.com/") && input.Contains("/lists/"))
             {
                 var type = GetQueryString("type", input).ToLower();
-                // path 最后一个 / 后到 ? 前即为 sid
+                // Phần sau dấu / cuối cùng và trước dấu ? của path là sid
                 var path = input.Split('?', '#')[0];
                 var sidPart = path[(path.LastIndexOf('/') + 1)..];
 
@@ -121,7 +121,7 @@ static partial class BBDownUtil
                 }
                 else
                 {
-                    // 未知类型按合集处理，至少不会识别失败
+                    // Loại không xác định xử lý như bộ sưu tập, ít nhất không lỗi nhận dạng
                     avid = $"listBizId:{sidPart}";
                 }
             }
@@ -170,7 +170,7 @@ static partial class BBDownUtil
         {
             avid = input.ToLower()[2..];
         }
-        else if (input.StartsWith("cheese/")) // ^cheese/(ep|ss)\d+ 格式
+        else if (input.StartsWith("cheese/")) // Định dạng ^cheese/(ep|ss)\d+
         {
             string epId = "";
             if (input.Contains("/ep"))
@@ -201,7 +201,7 @@ static partial class BBDownUtil
         }
         else
         {
-            throw new Exception("输入有误");
+            throw new Exception("Đầu vào không hợp lệ");
         }
         return await FixAvidAsync(avid);
     }
@@ -234,7 +234,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 通过avid检测是否为版权内容, 如果是的话返回ep:xx格式
+    /// Kiểm tra nội dung bản quyền qua avid, nếu có thì trả về định dạng ep:xx
     /// </summary>
     /// <param name="avid"></param>
     /// <returns></returns>
@@ -249,7 +249,7 @@ static partial class BBDownUtil
 
     private static string GetAidByBV(string bv)
     {
-        // 能在本地就在本地
+        // Có thể xử lý nội bộ thì xử lý nội bộ
         return Core.Util.BilibiliBvConverter.Decode(bv).ToString();
     }
 
@@ -281,7 +281,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 输入一堆已存在的文件, 合并到新文件
+    /// Nhập nhiều file đã tồn tại, ghép thành file mới
     /// </summary>
     /// <param name="files"></param>
     /// <param name="outputFilePath"></param>
@@ -313,7 +313,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 寻找指定目录下指定后缀的文件的详细路径 如".txt"
+    /// Tìm đường dẫn chi tiết của file có đuôi mở rộng chỉ định trong thư mục, ví dụ ".txt"
     /// </summary>
     /// <param name="dir"></param>
     /// <param name="ext"></param>
@@ -331,7 +331,7 @@ static partial class BBDownUtil
             }
         }
         string[] res = al.ToArray();
-        Array.Sort(res); //排序
+        Array.Sort(res); //Sắp xếp
         return res;
     }
 
@@ -356,10 +356,10 @@ static partial class BBDownUtil
 
 
     /// <summary>
-    /// 获取url字符串参数, 返回参数值字符串
+    /// Lấy tham số URL, trả về giá trị tham số
     /// </summary>
-    /// <param name="name">参数名称</param>
-    /// <param name="url">url字符串</param>
+    /// <param name="name">Tên tham số</param>
+    /// <param name="url">URL</param>
     /// <returns></returns>
     public static string GetQueryString(string name, string url)
     {
@@ -378,7 +378,7 @@ static partial class BBDownUtil
     //https://s1.hdslb.com/bfs/static/player/main/video.9efc0c61.js
     public static string GetSession(string buvid3)
     {
-        //这个参数可以没有 所以此处就不写具体实现了
+        //Tham số này có thể không có, nên không viết triển khai cụ thể
         throw new NotImplementedException();
     }
 
@@ -453,7 +453,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 检测ffmpeg是否识别杜比视界
+    /// Kiểm tra ffmpeg có nhận dạng Dolby Vision không
     /// </summary>
     /// <returns></returns>
     public static bool CheckFFmpegDOVI()
@@ -490,7 +490,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 获取章节信息
+    /// Lấy thông tin chương
     /// </summary>
     /// <param name="cid"></param>
     /// <param name="aid"></param>
@@ -521,7 +521,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 生成metadata文件, 用于ffmpeg混流章节信息
+    /// Tạo file metadata dùng cho ffmpeg ghép thông tin chương
     /// </summary>
     /// <param name="points"></param>
     /// <returns></returns>
@@ -531,7 +531,7 @@ static partial class BBDownUtil
         sb.AppendLine(";FFMETADATA");
         foreach (var p in points)
         {
-            var time = 1000; //固定 1000
+            var time = 1000; //Cố định 1000
             sb.AppendLine("[CHAPTER]");
             sb.AppendLine($"TIMEBASE=1/{time}");
             sb.AppendLine($"START={p.start * time}");
@@ -543,7 +543,7 @@ static partial class BBDownUtil
     }
 
     /// <summary>
-    /// 生成metadata文件, 用于mp4box混流章节信息
+    /// Tạo file metadata dùng cho mp4box ghép thông tin chương
     /// </summary>
     /// <param name="points"></param>
     /// <returns></returns>

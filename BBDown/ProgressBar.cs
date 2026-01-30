@@ -20,14 +20,14 @@ class ProgressBar : IDisposable, IProgress<double>
 	private bool disposed = false;
 	private int animationIndex = 0;
 
-	//速度计算
+	//Tính toán tốc độ
 	private readonly TimeSpan speedCalcInterval = TimeSpan.FromSeconds(1);
 	private long lastDownloadedBytes = 0;
 	private long downloadedBytes = 0;
 	private string speedString = "";
 	private readonly Timer speedTimer;
 
-	//服务器模式使用，更新下载任务的进度
+	//Dùng cho chế độ server, cập nhật tiến trình tác vụ tải xuống
 	private DownloadTask? RelatedTask = null;
 
 	public ProgressBar(DownloadTask? task = null)

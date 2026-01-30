@@ -91,9 +91,9 @@ static partial class BBDownMuxer
             }
         }
 
-        //----分析完毕
+        //----Phân tích xong
         var arguments = (Config.DEBUG_LOG ? " -v " : "") + inputArg + (metaArg.ToString() == "" ? "" : " -itags tool=" + metaArg) + $" -new -- \"{outPath}\"";
-        LogDebug("mp4box命令: {0}", arguments);
+        LogDebug("Lệnh mp4box: {0}", arguments);
         return RunExe(MP4BOX, arguments, MP4BOX != "mp4box");
     }
 
@@ -115,7 +115,7 @@ static partial class BBDownMuxer
 
         if (outPath.Contains('/') && ! Directory.Exists(Path.GetDirectoryName(outPath)))
             Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-        //----分析并生成-i参数
+        //----Phân tích và tạo tham số -i
         StringBuilder inputArg = new();
         StringBuilder metaArg = new();
         byte inputCount = 0;
@@ -131,7 +131,7 @@ static partial class BBDownMuxer
         if (audioMaterial.Any())
         {
             byte audioCount = 0;
-            metaArg.Append("-metadata:s:a:0 title=\"原音频\" ");
+            metaArg.Append("-metadata:s:a:0 title=\"Âm thanh gốc\" ");
             foreach (var audio in audioMaterial)
             {
                 inputCount++;
@@ -175,7 +175,7 @@ static partial class BBDownMuxer
 
         inputArg.Append(string.Concat(Enumerable.Range(0, inputCount).Select(i => $"-map {i} ")));
 
-        //----分析完毕
+        //----Phân tích xong
         StringBuilder argsBuilder = new StringBuilder();
         argsBuilder.Append($"-loglevel {(Config.DEBUG_LOG ? "verbose" : "warning")} -y ");
         argsBuilder.Append(inputArg);
@@ -198,7 +198,7 @@ static partial class BBDownMuxer
 
         string arguments = argsBuilder.ToString();
 
-        LogDebug("ffmpeg命令: {0}", arguments);
+        LogDebug("Lệnh ffmpeg: {0}", arguments);
         return RunExe(FFMPEG, arguments, FFMPEG != "ffmpeg");
     }
 
@@ -214,7 +214,7 @@ static partial class BBDownMuxer
             {
                 var tmpFile = Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileNameWithoutExtension(file) + ".ts");
                 var arguments = $"-loglevel warning -y -i \"{file}\" -map 0 -c copy -f mpegts -bsf:v h264_mp4toannexb \"{tmpFile}\"";
-                LogDebug("ffmpeg命令: {0}", arguments);
+                LogDebug("Lệnh ffmpeg: {0}", arguments);
                 RunExe("ffmpeg", arguments);
                 File.Delete(file);
             }

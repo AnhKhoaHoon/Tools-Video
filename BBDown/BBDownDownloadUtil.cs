@@ -30,7 +30,7 @@ internal static class BBDownDownloadUtil
         fileStream.Seek(0, SeekOrigin.End);
         if (toPosition > 0 && fileStream.Position == toPosition - fromPosition + 1)
         {
-            // 已下载完成 直接汇报进度并跳过下载
+            // Đã tải xong, báo cáo tiến trình và bỏ qua tải
             onProgress(id, fileStream.Position, fileStream.Position);
             return;
         }
@@ -85,7 +85,7 @@ internal static class BBDownDownloadUtil
         {
             await BBDownAria2c.DownloadFileByAria2cAsync(url, path, config.Aria2cArgs);
             if (File.Exists(path + ".aria2") || !File.Exists(path))
-                throw new Exception("aria2下载可能存在错误");
+                throw new Exception("Tải bằng aria2 có thể gặp lỗi");
             Console.WriteLine();
             return;
         }
@@ -113,21 +113,21 @@ internal static class BBDownDownloadUtil
         {
             await BBDownAria2c.DownloadFileByAria2cAsync(url, path, config.Aria2cArgs);
             if (File.Exists(path + ".aria2") || !File.Exists(path))
-                throw new Exception("aria2下载可能存在错误");
+                throw new Exception("Tải bằng aria2 có thể gặp lỗi");
             Console.WriteLine();
             return;
         }
         long fileSize = await GetFileSizeAsync(url);
-        LogDebug("文件大小：{0} bytes", fileSize);
-        //已下载过, 跳过下载
+        LogDebug("Kích thước file: {0} bytes", fileSize);
+        //%C4ã tải xong, bỏ qua tải
         if (File.Exists(path) && new FileInfo(path).Length == fileSize)
         {
-            LogDebug("文件已下载过, 跳过下载");
+            LogDebug("File đã tải xong, bỏ qua tải");
             return;
         }
         List<Clip> allClips = GetAllClips(url, fileSize);
         int total = allClips.Count;
-        LogDebug("分段数量：{0}", total);
+        LogDebug("Số phân đoạn: {0}", total);
         ConcurrentDictionary<int, long> clipProgress = new();
         foreach (var i in allClips) clipProgress[i.index] = 0;
 
@@ -148,7 +148,7 @@ internal static class BBDownDownloadUtil
             }
             catch (NotSupportedException)
             {
-                if (++retry == 3) throw new Exception($"服务器可能并不支持多线程下载, 请使用 --multi-thread false 关闭多线程");
+                if (++retry == 3) throw new Exception($"Server có thể không hỗ trợ tải đa luồng, vui lòng dùng --multi-thread false để tắt đa luồng");
                 goto reDown;
             }
             catch (Exception)
@@ -159,7 +159,7 @@ internal static class BBDownDownloadUtil
         });
     }
 
-    //此函数主要是切片下载逻辑
+    //Hàm này chủ yếu là logic tải phân đoạn
     private static List<Clip> GetAllClips(string url, long fileSize)
     {
         List<Clip> clips = [];
@@ -174,7 +174,7 @@ internal static class BBDownDownloadUtil
                 from = counter,
                 to = counter + perSize
             };
-            //没到最后
+            //Chưa đến cuối
             if (fileSize - perSize > 0)
             {
                 fileSize -= perSize;
@@ -182,7 +182,7 @@ internal static class BBDownDownloadUtil
                 index++;
                 clips.Add(c);
             }
-            //已到最后
+            //Đã đến cuối
             else
             {
                 c.to = -1;
@@ -208,7 +208,7 @@ internal static class BBDownDownloadUtil
     }
 
     /// <summary>
-    /// 将下载地址强制转换为HTTP
+    /// Chuyển đổi địa chỉ tải thành HTTP
     /// </summary>
     /// <param name="url"></param>
     /// <returns></returns>
@@ -216,11 +216,11 @@ internal static class BBDownDownloadUtil
     {
         if (url.Contains(".mcdn.bilivideo.cn:"))
         {
-            LogDebug("对[*.mcdn.bilivideo.cn:xxx]域名不做处理");
+            LogDebug("Không xử lý tên miền [*.mcdn.bilivideo.cn:xxx]");
             return url;
         }
 
-        LogDebug("将https更改为http");
+        LogDebug("Chuyển https sang http");
         return url.Replace("https:", "http:");
     }
 }
