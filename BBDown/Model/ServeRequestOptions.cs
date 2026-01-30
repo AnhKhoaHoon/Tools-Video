@@ -4,7 +4,7 @@ internal class ServeRequestOptions : MyOption
 {
 
     /// <summary>
-    /// 任务完成回调Http请求地址
+    /// Địa chỉ yêu cầu Http callback khi tác vụ hoàn thành
     /// </summary>
     public string? CallBackWebHook { get; set; }
 

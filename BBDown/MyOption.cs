@@ -53,7 +53,7 @@ internal class MyOption
     public string TvHost { get; set; } = "api.snm0516.aisee.tv";
     public string Area { get; set; } = "";
     public string? ConfigFile { get; set; }
-    //以下仅为兼容旧版本命令行，不建议使用
+    //Các tùy chọn sau chỉ để tương thích với dòng lệnh phiên bản cũ, không khuyến khích sử dụng
     public string Aria2cProxy { get; set; } = "";
     public bool OnlyHevc { get; set; }
     public bool OnlyAvc { get; set; }
