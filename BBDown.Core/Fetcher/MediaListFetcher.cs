@@ -6,9 +6,9 @@ using static BBDown.Core.Util.HTTPUtil;
 namespace BBDown.Core.Fetcher;
 
 /// <summary>
-/// 合集解析
+/// Phân tích bộ sưu tập
 /// https://space.bilibili.com/23630128/channel/collectiondetail?sid=2045
-/// https://www.bilibili.com/medialist/play/23630128?business=space_collection&business_id=2045 (无法从该链接打开合集)
+/// https://www.bilibili.com/medialist/play/23630128?business=space_collection&business_id=2045 (Không thể mở bộ sưu tập từ link này)
 /// </summary>
 public class MediaListFetcher : IFetcher
 {
@@ -22,8 +22,8 @@ public class MediaListFetcher : IFetcher
         var data = root.GetProperty("data");
         if (data.ValueKind != JsonValueKind.Object)
         {
-            // 部分情况下（合集被删除、设为私密或无权访问）data 会是 null
-            // 也有可能是“系列”却被误识别为合集，这里优先尝试按系列解析
+            // Trong một số trường hợp (bộ sưu tập bị xóa, đặt riêng tư hoặc không có quyền truy cập) data sẽ là null
+            // Cũng có thể là "series" nhưng bị nhậm thành bộ sưu tập, ở đây ưu tiên thử phân tích theo series trước
             try
             {
                 return await new SeriesListFetcher().FetchAsync($"seriesBizId:{id}");
@@ -35,8 +35,8 @@ public class MediaListFetcher : IFetcher
                     : 0;
                 var message = root.TryGetProperty("message", out var msgElem) && msgElem.ValueKind == JsonValueKind.String
                     ? msgElem.GetString()
-                    : "未知错误";
-                throw new Exception($"获取合集信息失败(code={code}): {message}");
+                    : "Lỗi không xác định";
+                throw new Exception($"Lấy thông tin bộ sưu tập thất bại(code={code}): {message}");
             }
         }
         var listTitle = data.GetProperty("title").GetString()!;
@@ -61,13 +61,13 @@ public class MediaListFetcher : IFetcher
                     : 0;
                 var message = listRoot.TryGetProperty("message", out var msgElem) && msgElem.ValueKind == JsonValueKind.String
                     ? msgElem.GetString()
-                    : "未知错误";
-                throw new Exception($"获取合集视频列表失败(code={code}): {message}");
+                    : "Lỗi không xác định";
+                throw new Exception($"Lấy danh sách video bộ sưu tập thất bại(code={code}): {message}");
             }
             hasMore = data.GetProperty("has_more").GetBoolean();
             foreach (var m in data.GetProperty("media_list").EnumerateArray())
             {
-                // 只处理未失效的视频条目（与收藏夹解析逻辑保持一致）
+                // Chỉ xử lý các video chưa hết hạn (giữ logic giống với phân tích danh sách yêu thích)
                 if (m.TryGetProperty("attr", out var attrElem) && attrElem.GetInt32() != 0)
                     continue;
 
@@ -81,7 +81,7 @@ public class MediaListFetcher : IFetcher
                         m.GetProperty("id").ToString(),
                         page.GetProperty("id").ToString(),
                         "", //epid
-                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //单P使用外层标题 多P则拼接内层子标题
+                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 phần dùng tiêu đề ngoài, nhiều phần ghép tiêu đề con bên trong
                         page.GetProperty("duration").GetInt32(),
                         page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
                         m.GetProperty("pubtime").GetInt64(),

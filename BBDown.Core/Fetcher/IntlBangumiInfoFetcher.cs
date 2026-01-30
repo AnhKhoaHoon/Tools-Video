@@ -84,7 +84,7 @@ public partial class IntlBangumiInfoFetcher : IFetcher
 
         foreach (var page in pages)
         {
-            //跳过预告
+            //Bỏ qua giới thiệu
             if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "预告") continue;
             string res = "";
             try

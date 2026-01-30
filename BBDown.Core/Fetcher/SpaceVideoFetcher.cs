@@ -32,14 +32,14 @@ public class SpaceVideoFetcher : IFetcher
             pageNumber++;
             urls.AddRange(await GetVideosByPageAsync(pageNumber, pageSize, id));
         }
-        await File.WriteAllTextAsync($"{userName}的投稿视频.txt", string.Join(Environment.NewLine, urls));
-        Log("目前下载器不支持下载用户的全部投稿视频，不过程序已经获取到了该用户的全部投稿视频地址，你可以自行使用批处理脚本等手段调用本程序进行批量下载。如在Windows系统你可以使用如下代码：");
+        await File.WriteAllTextAsync($"Video_dang_cua_{userName}.txt", string.Join(Environment.NewLine, urls));
+        Log("Hiện tại trình tải không hỗ trợ tải tất cả video của người dùng, tuy nhiên chương trình đã lấy được tất cả địa chỉ video của người dùng này, bạn có thể sử dụng batch script hoặc các phương tiện khác để gọi chương trình này và tải hàng loạt. Trên Windows bạn có thể dùng code sau:");
         Console.WriteLine();
         Console.WriteLine(@"@echo Off
 For /F %%a in (urls.txt) Do (BBDown.exe ""%%a"")
 pause");
         Console.WriteLine();
-        throw new Exception("暂不支持该功能");
+        throw new Exception("Tạm thời chưa hỗ trợ tính năng này");
     }
 
     static async Task<List<string>> GetVideosByPageAsync(int pageNumber, int pageSize, string mid)

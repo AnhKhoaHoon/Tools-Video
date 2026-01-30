@@ -5,7 +5,7 @@ namespace BBDown.Core;
 public static class FetcherFactory
 {
     /// <summary>
-    /// 根据不同场景获取不同的Info解析器
+    /// Lấy bộ phân tích Info theo các tình huống khác nhau
     /// </summary>
     /// <param name="aidOri"></param>
     /// <returns>IFetcher</returns>

@@ -26,10 +26,10 @@ public partial class NormalInfoFetcher : IFetcher
         var bvid = data.GetProperty("bvid").ToString();
         var cid = data.GetProperty("cid").GetInt64();
 
-        // 互动视频 1:是 0:否
+        // Video tương tác 1:Có 0:Không
         var isSteinGate = data.GetProperty("rights").GetProperty("is_stein_gate").GetInt16();
 
-        // 分p信息
+        // Thông tin phần
         List<Page> pagesInfo = new();
         var pages = data.GetProperty("pages").EnumerateArray().ToList();
         foreach (var page in pages)
@@ -41,7 +41,7 @@ public partial class NormalInfoFetcher : IFetcher
                 page.GetProperty("part").ToString().Trim(),
                 page.GetProperty("duration").GetInt32(),
                 page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
-                pubTime, //分p视频没有发布时间
+                pubTime, //Video phần không có thời gian đăng
                 "",
                 "",
                 ownerName,
@@ -50,7 +50,7 @@ public partial class NormalInfoFetcher : IFetcher
             pagesInfo.Add(p);
         }
 
-        if (isSteinGate == 1) // 互动视频获取分P信息
+        if (isSteinGate == 1) // Lấy thông tin phần video tương tác
         {
             var playerSoApi = $"https://api.bilibili.com/x/player.so?bvid={bvid}&id=cid:{cid}";
             var playerSoText = await GetWebSourceAsync(playerSoApi);
@@ -68,7 +68,7 @@ public partial class NormalInfoFetcher : IFetcher
                 var edgeInfoData = JsonDocument.Parse(edgeInfoJson).RootElement.GetProperty("data");
                 var questions = edgeInfoData.GetProperty("edges").GetProperty("questions").EnumerateArray()
                     .ToList();
-                var index = 2; // 互动视频分P索引从2开始
+                var index = 2; // Index phần video tương tác bắt đầu từ 2
                 foreach (var question in questions)
                 {
                     var choices = question.GetProperty("choices").EnumerateArray().ToList();
@@ -81,7 +81,7 @@ public partial class NormalInfoFetcher : IFetcher
                             page.GetProperty("option").ToString().Trim(),
                             0,
                             "",
-                            pubTime, //分p视频没有发布时间
+                            pubTime, //Video phần không có thời gian đăng
                             "",
                             "",
                             ownerName,
@@ -93,7 +93,7 @@ public partial class NormalInfoFetcher : IFetcher
             }
             else
             {
-                throw new Exception("互动视频获取分P信息失败");
+                throw new Exception("Lấy thông tin phần video tương tác thất bại");
             }
         }
 
@@ -103,7 +103,7 @@ public partial class NormalInfoFetcher : IFetcher
             {
                 bangumi = true;
                 string epId = EpIdRegex().Match(data.GetProperty("redirect_url").ToString()).Groups[1].Value;
-                //番剧内容通常不会有分P，如果有分P则不需要epId参数
+                //Nội dung bangumi thường không có phần, nếu có phần thì không cần tham số epId
                 if (pages.Count == 1)
                 {
                     pagesInfo.ForEach(p => p.epid = epId);

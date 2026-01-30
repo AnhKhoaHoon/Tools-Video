@@ -7,7 +7,7 @@ using static BBDown.Core.Util.HTTPUtil;
 namespace BBDown.Core.Fetcher;
 
 /// <summary>
-/// 收藏夹解析
+/// Phân tích thư mục yêu thích
 /// https://space.bilibili.com/3/favlist
 ///
 /// </summary>
@@ -18,7 +18,7 @@ public class FavListFetcher : IFetcher
         id = id[6..];
         var favId = id.Split(':')[0];
         var mid = id.Split(':')[1];
-        //查找默认收藏夹
+        //Tìm thư mục yêu thích mặc định
         if (favId == "")
         {
             var favListApi = $"https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid={mid}";
@@ -52,9 +52,9 @@ public class FavListFetcher : IFetcher
 
         foreach (var m in medias)
         {
-            //只处理视频类型(可以直接在query param上指定type=2)
+            //Chỉ xử lý loại video (có thể chỉ định type=2 trong query param)
             // if (m.GetProperty("type").GetInt32() != 2) continue;
-            //只处理未失效视频
+            //Chỉ xử lý video chưa hết hạn
             if (m.GetProperty("attr").GetInt32() != 0) continue;
 
             var pageCount = m.GetProperty("page").GetInt32();

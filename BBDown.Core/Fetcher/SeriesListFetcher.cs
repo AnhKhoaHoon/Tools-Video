@@ -6,15 +6,15 @@ using static BBDown.Core.Util.HTTPUtil;
 namespace BBDown.Core.Fetcher;
 
 /// <summary>
-/// 列表解析
+/// Phân tích danh sách (Series)
 /// https://space.bilibili.com/23630128/channel/seriesdetail?sid=340933
 /// </summary>
 public class SeriesListFetcher : IFetcher
 {
     public async Task<VInfo> FetchAsync(string id)
     {
-        //套用BBDownMediaListFetcher.cs的代码
-        //只修改id = id.Substring(12);以及api地址的type=5
+        //Sử dụng code từ BBDownMediaListFetcher.cs
+        //Chỉ thay đổi id = id.Substring(12); và type=5 trong địa chỉ API
         id = id[12..];
         var api = $"https://api.bilibili.com/x/v1/medialist/info?type=5&biz_id={id}&tid=0";
         var json = await GetWebSourceAsync(api);
@@ -37,7 +37,7 @@ public class SeriesListFetcher : IFetcher
             hasMore = data.GetProperty("has_more").GetBoolean();
             foreach (var m in data.GetProperty("media_list").EnumerateArray())
             {
-                // 只处理未失效的视频条目（与收藏夹解析逻辑保持一致）
+                // Chỉ xử lý các video chưa hết hạn (giữ logic giống với phân tích danh sách yêu thích)
                 if (m.TryGetProperty("attr", out var attrElem) && attrElem.GetInt32() != 0)
                     continue;
 
@@ -51,7 +51,7 @@ public class SeriesListFetcher : IFetcher
                         m.GetProperty("id").ToString(),
                         page.GetProperty("id").ToString(),
                         "", //epid
-                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //单P使用外层标题 多P则拼接内层子标题
+                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 phần dùng tiêu đề ngoài, nhiều phần ghép tiêu đề con bên trong
                         page.GetProperty("duration").GetInt32(),
                         page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
                         m.GetProperty("pubtime").GetInt64(),

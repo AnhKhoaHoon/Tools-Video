@@ -24,7 +24,7 @@ public class BangumiInfoFetcher : IFetcher
         List<Page> pagesInfo = new();
         int i = 1;
 
-        //episodes为空; 或者未包含对应epid，番外/花絮什么的
+        //episodes trống; hoặc không chứa epid tương ứng, có thể là phần ngoại truyện/hậu trường
         if (!(pages.Any() && result.GetProperty("episodes").ToString().Contains($"/ep{id}")))
         {
             if (result.TryGetProperty("section", out JsonElement sections))
@@ -43,8 +43,8 @@ public class BangumiInfoFetcher : IFetcher
 
         foreach (var page in pages)
         {
-            //跳过预告
-            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "预告") continue;
+            //Bỏ qua trailer
+            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "预告") continue; //Bỏ qua giới thiệu
             string res = "";
             try
             {
