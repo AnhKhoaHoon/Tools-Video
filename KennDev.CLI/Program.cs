@@ -6,21 +6,21 @@ using System.IO;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.BBDownUtil;
-using static BBDown.BBDownDownloadUtil;
-using static BBDown.Core.Parser;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.KennDevUtil;
+using static KennDev.KennDevDownloadUtil;
+using static KennDev.Core.Parser;
+using static KennDev.Core.Logger;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using BBDown.Core;
-using BBDown.Core.Util;
+using KennDev.Core;
+using KennDev.Core.Util;
 using System.Text.Json.Serialization;
 using System.CommandLine.Builder;
-using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 
-namespace BBDown;
+namespace KennDev;
 
 partial class Program
 {
@@ -84,14 +84,14 @@ partial class Program
             { serverUrlOpt };
         runAsServerCommand.SetHandler(StartServer, serverUrlOpt);
         rootCommand.AddCommand(runAsServerCommand);
-        rootCommand.Description = "BBDown là phần mềm tải/phân tích Bilibili miễn phí, tiện lợi và hiệu quả.";
+        rootCommand.Description = "KennDev là phần mềm tải/phân tích Bilibili miễn phí, tiện lợi và hiệu quả.";
         rootCommand.TreatUnmatchedTokensAsErrors = true;
 
         //Đăng nhập WEB
-        loginCommand.SetHandler(BBDownLoginUtil.LoginWEB);
+        loginCommand.SetHandler(KennDevLoginUtil.LoginWEB);
 
         //Đăng nhập TV
-        loginTVCommand.SetHandler(BBDownLoginUtil.LoginTV);
+        loginTVCommand.SetHandler(KennDevLoginUtil.LoginTV);
 
         var parser = new CommandLineBuilder(rootCommand)
             .UseDefaults()
@@ -114,7 +114,7 @@ partial class Program
             Console.ForegroundColor = ConsoleColor.Red;
             Console.Error.WriteLine(commandLineResult.Errors.First().Message);
             Console.ResetColor();
-            Console.Error.WriteLine($"Vui lòng sử dụng BBDown --help để xem trợ giúp");
+            Console.Error.WriteLine($"Vui lòng sử dụng KennDev --help để xem trợ giúp");
             return 1;
         }
 
@@ -150,13 +150,13 @@ partial class Program
         Console.BackgroundColor = ConsoleColor.DarkBlue;
         Console.ForegroundColor = ConsoleColor.White;
         var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
-        Console.Write($"BBDown version {ver.Major}.{ver.Minor}.{ver.Build}, Bilibili Downloader.\r\n");
+        Console.Write($"KennDev version {ver.Major}.{ver.Minor}.{ver.Build}, Bilibili Downloader.\r\n");
         Console.ResetColor();
-        Console.Write("Nếu gặp vấn đề, vui lòng kiểm tra thông tin tại địa chỉ sau:\r\nhttps://github.com/nilaoda/BBDown/issues\r\n");
+        Console.Write("Nếu gặp vấn đề, vui lòng kiểm tra thông tin tại địa chỉ sau:\r\nhttps://github.com/nilaoda/KennDev/issues\r\n");
         Console.WriteLine();
 
         //Xử lý file cấu hình
-        BBDownConfigParser.HandleConfig(newArgsList, rootCommand);
+        KennDevConfigParser.HandleConfig(newArgsList, rootCommand);
 
         return await parser.InvokeAsync(newArgsList.ToArray());
     }
@@ -173,13 +173,13 @@ partial class Program
         var defaultListenUrl = "http://0.0.0.0:23333";
         //Kiểm tra cập nhật
         _ = CheckUpdateAsync();
-        var server = new BBDownApiServer();
+        var server = new KennDevApiServer();
         server.SetUpServer();
         server.Run(string.IsNullOrEmpty(listenUrl) ? defaultListenUrl : listenUrl);
     }
 
     public static (Dictionary<string, byte> encodingPriority, Dictionary<string, int> dfnPriority, string? firstEncoding,
-        bool downloadDanmaku, BBDownDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, int delay)
+        bool downloadDanmaku, KennDevDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, int delay)
         SetUpWork(MyOption myOption)
     {
         //Xử lý tùy chọn đã lỗi thời
@@ -202,7 +202,7 @@ partial class Program
         HTTPUtil.UserAgent = string.IsNullOrEmpty(myOption.UserAgent) ? HTTPUtil.UserAgent : myOption.UserAgent;
 
         bool downloadDanmaku = myOption.DownloadDanmaku || myOption.DanmakuOnly;
-        BBDownDanmakuFormat[] downloadDanmakuFormats = ParseDownloadDanmakuFormats(myOption);
+        KennDevDanmakuFormat[] downloadDanmakuFormats = ParseDownloadDanmakuFormats(myOption);
 
         string input = myOption.Url;
         string savePathFormat = myOption.FilePattern;
@@ -322,7 +322,7 @@ partial class Program
     }
 
     public static async Task DownloadPagesAsync(MyOption myOption, VInfo vInfo, Dictionary<string, byte> encodingPriority, Dictionary<string, int> dfnPriority,
-        string? firstEncoding, bool downloadDanmaku, BBDownDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, int delay, string apiType, DownloadTask? relatedTask = null)
+        string? firstEncoding, bool downloadDanmaku, KennDevDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, int delay, string apiType, DownloadTask? relatedTask = null)
     {
         List<Page> pagesInfo = vInfo.PagesInfo;
         bool bangumi = vInfo.IsBangumi;
@@ -379,7 +379,7 @@ partial class Program
     }
 
     private static async Task DownloadPageAsync(Page p, MyOption myOption, VInfo vInfo, List<Page> selectedPagesInfo, Dictionary<string, byte> encodingPriority, Dictionary<string, int> dfnPriority,
-        string? firstEncoding, bool downloadDanmaku, BBDownDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, string apiType, DownloadTask? relatedTask = null)
+        string? firstEncoding, bool downloadDanmaku, KennDevDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, string apiType, DownloadTask? relatedTask = null)
     {
         string desc = string.IsNullOrEmpty(p.desc) ? vInfo.Desc : p.desc;
         bool bangumi = vInfo.IsBangumi;
@@ -558,14 +558,14 @@ partial class Program
                         Log("Video này không có danmaku, xóa Xml...");
                         File.Delete(danmakuXmlPath);
                     }
-                    else if (downloadDanmakuFormats.Contains(BBDownDanmakuFormat.Ass))
+                    else if (downloadDanmakuFormats.Contains(KennDevDanmakuFormat.Ass))
                     {
                         Log("Đang lưu file danmaku Ass...");
                         await DanmakuUtil.SaveAsAssAsync(danmakus, danmakuAssPath);
                     }
 
                     // delete xml if possible
-                    if (!downloadDanmakuFormats.Contains(BBDownDanmakuFormat.Xml) && File.Exists(danmakuXmlPath)) 
+                    if (!downloadDanmakuFormats.Contains(KennDevDanmakuFormat.Xml) && File.Exists(danmakuXmlPath)) 
                     {
                         File.Delete(danmakuXmlPath);
                     }
@@ -658,7 +658,7 @@ partial class Program
                     savePath = savePath[..^4] + ".m4a";
 
                 var isHevc = selectedVideo?.codecs == "HEVC";
-                int code = BBDownMuxer.MuxAV(myOption.UseMP4box, p.bvid, videoPath, audioPath, audioMaterial, savePath,
+                int code = KennDevMuxer.MuxAV(myOption.UseMP4box, p.bvid, videoPath, audioPath, audioMaterial, savePath,
                     desc,
                     title,
                     p.ownerName ?? "",
@@ -743,12 +743,12 @@ partial class Program
                 Log("Bắt đầu ghép các phân đoạn...");
                 var files = GetFiles(Path.GetDirectoryName(videoPath)!, ".mp4");
                 videoPath = $"{p.aid}/{p.aid}.P{p.index}.{p.cid}.mp4";
-                BBDownMuxer.MergeFLV(files, videoPath);
+                KennDevMuxer.MergeFLV(files, videoPath);
                 if (myOption.SkipMux) return;
                 Log($"Bắt đầu ghép video{(subtitleInfo.Any() ? " và phụ đề" : "")}...");
                 if (myOption.AudioOnly)
                     savePath = savePath[..^4] + ".m4a";
-                int code = BBDownMuxer.MuxAV(false, p.bvid, videoPath, "", audioMaterial, savePath,
+                int code = KennDevMuxer.MuxAV(false, p.bvid, videoPath, "", audioMaterial, savePath,
                     desc,
                     title,
                     p.ownerName ?? "",

@@ -1,19 +1,19 @@
-Ôªøusing System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.BBDownUtil;
-using static BBDown.Core.Util.SubUtil;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.KennDevUtil;
+using static KennDev.Core.Util.SubUtil;
+using static KennDev.Core.Logger;
 using System.IO;
-using BBDown.Core;
+using KennDev.Core;
 using System.Runtime.InteropServices;
 
-namespace BBDown;
+namespace KennDev;
 
-static partial class BBDownMuxer
+static partial class KennDevMuxer
 {
     public static string FFMPEG = "ffmpeg";
     public static string MP4BOX = "mp4box";
@@ -91,9 +91,9 @@ static partial class BBDownMuxer
             }
         }
 
-        //----Ph√¢n t√≠ch xong
+        //----Ph‚n tÌch xong
         var arguments = (Config.DEBUG_LOG ? " -v " : "") + inputArg + (metaArg.ToString() == "" ? "" : " -itags tool=" + metaArg) + $" -new -- \"{outPath}\"";
-        LogDebug("L·ªánh mp4box: {0}", arguments);
+        LogDebug("L?nh mp4box: {0}", arguments);
         return RunExe(MP4BOX, arguments, MP4BOX != "mp4box");
     }
 
@@ -115,7 +115,7 @@ static partial class BBDownMuxer
 
         if (outPath.Contains('/') && ! Directory.Exists(Path.GetDirectoryName(outPath)))
             Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-        //----Ph√¢n t√≠ch v√† t·∫°o tham s·ªë -i
+        //----Ph‚n tÌch v‡ t?o tham s? -i
         StringBuilder inputArg = new();
         StringBuilder metaArg = new();
         byte inputCount = 0;
@@ -131,7 +131,7 @@ static partial class BBDownMuxer
         if (audioMaterial.Any())
         {
             byte audioCount = 0;
-            metaArg.Append("-metadata:s:a:0 title=\"√Çm thanh g·ªëc\" ");
+            metaArg.Append("-metadata:s:a:0 title=\"¬m thanh g?c\" ");
             foreach (var audio in audioMaterial)
             {
                 inputCount++;
@@ -175,7 +175,7 @@ static partial class BBDownMuxer
 
         inputArg.Append(string.Concat(Enumerable.Range(0, inputCount).Select(i => $"-map {i} ")));
 
-        //----Ph√¢n t√≠ch xong
+        //----Ph‚n tÌch xong
         StringBuilder argsBuilder = new StringBuilder();
         argsBuilder.Append($"-loglevel {(Config.DEBUG_LOG ? "verbose" : "warning")} -y ");
         argsBuilder.Append(inputArg);
@@ -198,7 +198,7 @@ static partial class BBDownMuxer
 
         string arguments = argsBuilder.ToString();
 
-        LogDebug("L·ªánh ffmpeg: {0}", arguments);
+        LogDebug("L?nh ffmpeg: {0}", arguments);
         return RunExe(FFMPEG, arguments, FFMPEG != "ffmpeg");
     }
 
@@ -214,7 +214,7 @@ static partial class BBDownMuxer
             {
                 var tmpFile = Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileNameWithoutExtension(file) + ".ts");
                 var arguments = $"-loglevel warning -y -i \"{file}\" -map 0 -c copy -f mpegts -bsf:v h264_mp4toannexb \"{tmpFile}\"";
-                LogDebug("L·ªánh ffmpeg: {0}", arguments);
+                LogDebug("L?nh ffmpeg: {0}", arguments);
                 RunExe("ffmpeg", arguments);
                 File.Delete(file);
             }

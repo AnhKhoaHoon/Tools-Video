@@ -1,13 +1,13 @@
-﻿using BBDown.Core.Protobuf;
+using KennDev.Core.Protobuf;
 using Google.Protobuf;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using static BBDown.Core.Util.HTTPUtil;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Util.HTTPUtil;
+using static KennDev.Core.Logger;
 
-namespace BBDown.Core;
+namespace KennDev.Core;
 
 static class AppHelper
 {
@@ -18,7 +18,7 @@ static class AppHelper
     private static readonly string brand = "M2012K11AC";
     private static readonly string model = "Build/RKQ1.200826.002";
     private static readonly string appVer = "7.32.0";
-    private static readonly int build = 7320200; // Phiên bản mới mới lấy được lồng tiếng
+    private static readonly int build = 7320200; // Phi�n b?n m?i m?i l?y du?c l?ng ti?ng
     private static readonly string channel = "xiaomi_cn_tv.danmaku.bili_zm20200902";
     private static readonly Network.Types.TYPE networkType = Network.Types.TYPE.Wifi;
     private static readonly string networkOid = "46007";
@@ -45,7 +45,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Gửi yêu cầu và trả về response (protobuf -> json)
+    /// G?i y�u c?u v� tr? v? response (protobuf -> json)
     /// </summary>
     /// <param name="epId"></param>
     /// <param name="cid"></param>
@@ -58,11 +58,11 @@ static class AppHelper
         var headers = GetHeader(appkey);
         LogDebug("App-Req-Headers: {0}", JsonSerializer.Serialize(headers, JsonContext.Default.DictionaryStringString));
         byte[] data;
-        // Chỉ giao diện pgc mới có lồng tiếng và thông tin đoạn đầu/cuối
+        // Ch? giao di?n pgc m?i c� l?ng ti?ng v� th�ng tin do?n d?u/cu?i
         if (bangumi)
         {
             if (!(string.IsNullOrEmpty(encoding) || encoding == "HEVC"))
-                LogWarn("APP bangumi không hỗ trợ mã hóa ngoài HEVC");
+                LogWarn("APP bangumi kh�ng h? tr? m� h�a ngo�i HEVC");
             var body = GetPayload(Convert.ToInt64(epId), Convert.ToInt64(cid), Convert.ToInt64(qn), PlayViewReq.Types.CodeType.Code265);
             data = await GetPostResponseAsync(API2, body, headers);
         }
@@ -78,7 +78,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Chuyển đổi protobuf sang json kiểu web để không cần sửa logic phân tích trước đó
+    /// Chuy?n d?i protobuf sang json ki?u web d? kh�ng c?n s?a logic ph�n t�ch tru?c d�
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -218,15 +218,15 @@ static class AppHelper
             Spmid = "main.ugc-video-detail.0.0",
             FromSpmid = "main.my-history.0.0",
             PreferCodecType = codec,
-            Download = 0, //0:phát lại 1:tải flv 2:tải dash
-            ForceHost = 2 //0:cho phép dùng ip 1:dùng http 2:dùng https
+            Download = 0, //0:ph�t l?i 1:t?i flv 2:t?i dash
+            ForceHost = 2 //0:cho ph�p d�ng ip 1:d�ng http 2:d�ng https
         };
         LogDebug("PayLoadPlain: {0}", JsonSerializer.Serialize(obj, JsonContext.Default.PlayViewReq));
         return PackMessage(obj.ToByteArray());
     }
 
 
-    #region Các phương thức tạo Headers
+    #region C�c phuong th?c t?o Headers
 
     private static Dictionary<string, string> GetHeader(string appkey)
     {
@@ -317,7 +317,7 @@ static class AppHelper
     #endregion
 
     /// <summary>
-    /// Đọc luồng phản hồi gRPC, phân tích/giải nén phần thân báo qua 5 byte đầu tiên
+    /// �?c lu?ng ph?n h?i gRPC, ph�n t�ch/gi?i n�n ph?n th�n b�o qua 5 byte d?u ti�n
     /// </summary>
     /// <param name="data"></param>
     /// <returns>Byte stream</returns>
@@ -330,7 +330,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Đọc độ dài báo
+    /// �?c d? d�i b�o
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -343,7 +343,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Thêm thông tin header cho payload yêu cầu
+    /// Th�m th�ng tin header cho payload y�u c?u
     /// </summary>
     /// <param name="input"></param>
     /// <returns></returns>
@@ -363,7 +363,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Nén gzip
+    /// N�n gzip
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>
@@ -378,7 +378,7 @@ static class AppHelper
     }
 
     /// <summary>
-    /// Giải nén gzip
+    /// Gi?i n�n gzip
     /// </summary>
     /// <param name="data"></param>
     /// <returns></returns>

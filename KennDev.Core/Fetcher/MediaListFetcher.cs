@@ -1,14 +1,14 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 /// <summary>
-/// Phân tích bộ sưu tập
+/// Ph�n t�ch b? suu t?p
 /// https://space.bilibili.com/23630128/channel/collectiondetail?sid=2045
-/// https://www.bilibili.com/medialist/play/23630128?business=space_collection&business_id=2045 (Không thể mở bộ sưu tập từ link này)
+/// https://www.bilibili.com/medialist/play/23630128?business=space_collection&business_id=2045 (Kh�ng th? m? b? suu t?p t? link n�y)
 /// </summary>
 public class MediaListFetcher : IFetcher
 {
@@ -22,8 +22,8 @@ public class MediaListFetcher : IFetcher
         var data = root.GetProperty("data");
         if (data.ValueKind != JsonValueKind.Object)
         {
-            // Trong một số trường hợp (bộ sưu tập bị xóa, đặt riêng tư hoặc không có quyền truy cập) data sẽ là null
-            // Cũng có thể là "series" nhưng bị nhậm thành bộ sưu tập, ở đây ưu tiên thử phân tích theo series trước
+            // Trong m?t s? tru?ng h?p (b? suu t?p b? x�a, d?t ri�ng tu ho?c kh�ng c� quy?n truy c?p) data s? l� null
+            // Cung c� th? l� "series" nhung b? nh?m th�nh b? suu t?p, ? d�y uu ti�n th? ph�n t�ch theo series tru?c
             try
             {
                 return await new SeriesListFetcher().FetchAsync($"seriesBizId:{id}");
@@ -35,8 +35,8 @@ public class MediaListFetcher : IFetcher
                     : 0;
                 var message = root.TryGetProperty("message", out var msgElem) && msgElem.ValueKind == JsonValueKind.String
                     ? msgElem.GetString()
-                    : "Lỗi không xác định";
-                throw new Exception($"Lấy thông tin bộ sưu tập thất bại(code={code}): {message}");
+                    : "L?i kh�ng x�c d?nh";
+                throw new Exception($"L?y th�ng tin b? suu t?p th?t b?i(code={code}): {message}");
             }
         }
         var listTitle = data.GetProperty("title").GetString()!;
@@ -61,13 +61,13 @@ public class MediaListFetcher : IFetcher
                     : 0;
                 var message = listRoot.TryGetProperty("message", out var msgElem) && msgElem.ValueKind == JsonValueKind.String
                     ? msgElem.GetString()
-                    : "Lỗi không xác định";
-                throw new Exception($"Lấy danh sách video bộ sưu tập thất bại(code={code}): {message}");
+                    : "L?i kh�ng x�c d?nh";
+                throw new Exception($"L?y danh s�ch video b? suu t?p th?t b?i(code={code}): {message}");
             }
             hasMore = data.GetProperty("has_more").GetBoolean();
             foreach (var m in data.GetProperty("media_list").EnumerateArray())
             {
-                // Chỉ xử lý các video chưa hết hạn (giữ logic giống với phân tích danh sách yêu thích)
+                // Ch? x? l� c�c video chua h?t h?n (gi? logic gi?ng v?i ph�n t�ch danh s�ch y�u th�ch)
                 if (m.TryGetProperty("attr", out var attrElem) && attrElem.GetInt32() != 0)
                     continue;
 
@@ -81,7 +81,7 @@ public class MediaListFetcher : IFetcher
                         m.GetProperty("id").ToString(),
                         page.GetProperty("id").ToString(),
                         "", //epid
-                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 phần dùng tiêu đề ngoài, nhiều phần ghép tiêu đề con bên trong
+                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 ph?n d�ng ti�u d? ngo�i, nhi?u ph?n gh�p ti�u d? con b�n trong
                         page.GetProperty("duration").GetInt32(),
                         page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
                         m.GetProperty("pubtime").GetInt64(),

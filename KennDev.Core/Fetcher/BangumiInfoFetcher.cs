@@ -1,9 +1,9 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 public class BangumiInfoFetcher : IFetcher
 {
@@ -24,7 +24,7 @@ public class BangumiInfoFetcher : IFetcher
         List<Page> pagesInfo = new();
         int i = 1;
 
-        //episodes trống; hoặc không chứa epid tương ứng, có thể là phần ngoại truyện/hậu trường
+        //episodes tr?ng; ho?c kh�ng ch?a epid tuong ?ng, c� th? l� ph?n ngo?i truy?n/h?u tru?ng
         if (!(pages.Any() && result.GetProperty("episodes").ToString().Contains($"/ep{id}")))
         {
             if (result.TryGetProperty("section", out JsonElement sections))
@@ -43,8 +43,8 @@ public class BangumiInfoFetcher : IFetcher
 
         foreach (var page in pages)
         {
-            //Bỏ qua trailer
-            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "预告") continue; //Bỏ qua giới thiệu
+            //B? qua trailer
+            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "??") continue; //B? qua gi?i thi?u
             string res = "";
             try
             {

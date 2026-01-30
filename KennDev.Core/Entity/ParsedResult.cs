@@ -1,6 +1,6 @@
-﻿using static BBDown.Core.Entity.Entity;
+using static KennDev.Core.Entity.Entity;
 
-namespace BBDown.Core.Entity;
+namespace KennDev.Core.Entity;
 
 public class ParsedResult
 {
@@ -10,7 +10,7 @@ public class ParsedResult
     public List<Audio> BackgroundAudioTracks { get; set; } = new();
     public List<AudioMaterialInfo> RoleAudioList { get; set; } = new();
     public List<ViewPoint> ExtraPoints { get; set; } = new();
-    // ⬇⬇⬇⬇⬇ FOR FLV ⬇⬇⬇⬇⬇
+    // ????? FOR FLV ?????
     public List<string> Clips { get; set; } = new();
     public List<string> Dfns { get; set; } = new();
 }

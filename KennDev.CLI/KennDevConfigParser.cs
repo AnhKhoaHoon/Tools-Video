@@ -1,14 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.CommandLine.Parsing;
 using System.CommandLine;
 using System.IO;
 using System.Linq;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Logger;
 
-namespace BBDown;
+namespace KennDev;
 
-internal static class BBDownConfigParser
+internal static class KennDevConfigParser
 {
     public static void HandleConfig(List<string> newArgsList, RootCommand rootCommand)
     {
@@ -16,10 +16,10 @@ internal static class BBDownConfigParser
         {
             var configPath = newArgsList.Contains("--config-file")
                 ? newArgsList.ElementAt(newArgsList.IndexOf("--config-file") + 1)
-                : Path.Combine(Program.APP_DIR, "BBDown.config");
+                : Path.Combine(Program.APP_DIR, "KennDev.config");
             if (File.Exists(configPath))
             {
-                Log($"Tải file cấu hình: {configPath}");
+                Log($"T?i file c?u h�nh: {configPath}");
                 var configArgs = File
                     .ReadAllLines(configPath)
                     .Where(s => !string.IsNullOrEmpty(s) && !s.StartsWith('#'))
@@ -48,13 +48,13 @@ internal static class BBDownConfigParser
                     }
                 }
 
-                //Ưu tiên dòng lệnh > ưu tiên file cấu hình
-                LogDebug("Tham số dòng lệnh mới: " + string.Join(" ", newArgsList));
+                //Uu ti�n d�ng l?nh > uu ti�n file c?u h�nh
+                LogDebug("Tham s? d�ng l?nh m?i: " + string.Join(" ", newArgsList));
             }
         }
         catch (Exception)
         {
-            LogError("Lỗi đọc file cấu hình, bỏ qua");
+            LogError("L?i d?c file c?u h�nh, b? qua");
         }
     }
 }

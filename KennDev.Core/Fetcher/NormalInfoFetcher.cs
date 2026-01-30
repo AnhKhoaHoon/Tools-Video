@@ -1,11 +1,11 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 public partial class NormalInfoFetcher : IFetcher
 {
@@ -26,10 +26,10 @@ public partial class NormalInfoFetcher : IFetcher
         var bvid = data.GetProperty("bvid").ToString();
         var cid = data.GetProperty("cid").GetInt64();
 
-        // Video tương tác 1:Có 0:Không
+        // Video tuong t�c 1:C� 0:Kh�ng
         var isSteinGate = data.GetProperty("rights").GetProperty("is_stein_gate").GetInt16();
 
-        // Thông tin phần
+        // Th�ng tin ph?n
         List<Page> pagesInfo = new();
         var pages = data.GetProperty("pages").EnumerateArray().ToList();
         foreach (var page in pages)
@@ -41,7 +41,7 @@ public partial class NormalInfoFetcher : IFetcher
                 page.GetProperty("part").ToString().Trim(),
                 page.GetProperty("duration").GetInt32(),
                 page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
-                pubTime, //Video phần không có thời gian đăng
+                pubTime, //Video ph?n kh�ng c� th?i gian dang
                 "",
                 "",
                 ownerName,
@@ -50,7 +50,7 @@ public partial class NormalInfoFetcher : IFetcher
             pagesInfo.Add(p);
         }
 
-        if (isSteinGate == 1) // Lấy thông tin phần video tương tác
+        if (isSteinGate == 1) // L?y th�ng tin ph?n video tuong t�c
         {
             var playerSoApi = $"https://api.bilibili.com/x/player.so?bvid={bvid}&id=cid:{cid}";
             var playerSoText = await GetWebSourceAsync(playerSoApi);
@@ -68,7 +68,7 @@ public partial class NormalInfoFetcher : IFetcher
                 var edgeInfoData = JsonDocument.Parse(edgeInfoJson).RootElement.GetProperty("data");
                 var questions = edgeInfoData.GetProperty("edges").GetProperty("questions").EnumerateArray()
                     .ToList();
-                var index = 2; // Index phần video tương tác bắt đầu từ 2
+                var index = 2; // Index ph?n video tuong t�c b?t d?u t? 2
                 foreach (var question in questions)
                 {
                     var choices = question.GetProperty("choices").EnumerateArray().ToList();
@@ -81,7 +81,7 @@ public partial class NormalInfoFetcher : IFetcher
                             page.GetProperty("option").ToString().Trim(),
                             0,
                             "",
-                            pubTime, //Video phần không có thời gian đăng
+                            pubTime, //Video ph?n kh�ng c� th?i gian dang
                             "",
                             "",
                             ownerName,
@@ -93,7 +93,7 @@ public partial class NormalInfoFetcher : IFetcher
             }
             else
             {
-                throw new Exception("Lấy thông tin phần video tương tác thất bại");
+                throw new Exception("L?y th�ng tin ph?n video tuong t�c th?t b?i");
             }
         }
 
@@ -103,7 +103,7 @@ public partial class NormalInfoFetcher : IFetcher
             {
                 bangumi = true;
                 string epId = EpIdRegex().Match(data.GetProperty("redirect_url").ToString()).Groups[1].Value;
-                //Nội dung bangumi thường không có phần, nếu có phần thì không cần tham số epId
+                //N?i dung bangumi thu?ng kh�ng c� ph?n, n?u c� ph?n th� kh�ng c?n tham s? epId
                 if (pages.Count == 1)
                 {
                     pagesInfo.ForEach(p => p.epid = epId);

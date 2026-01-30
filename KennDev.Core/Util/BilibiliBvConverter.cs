@@ -1,6 +1,6 @@
-﻿using System.Text;
+using System.Text;
 
-namespace BBDown.Core.Util;
+namespace KennDev.Core.Util;
 
 //code from: https://github.com/Colerar/abv/blob/main/src/lib.rs
 public static class BilibiliBvConverter

@@ -1,17 +1,17 @@
-﻿using static BBDown.Core.Logger;
+using static KennDev.Core.Logger;
 using System.Text;
 using System.Xml;
 
-namespace BBDown.Core;
+namespace KennDev.Core;
 
 public static class DanmakuUtil
 {
-    private const int MONITOR_WIDTH = 1920;         //Chiều rộng vùng render khi render phụ đề
-    private const int MONITOR_HEIGHT = 1080;        //Chiều cao vùng render khi render phụ đề
-    private const int FONT_SIZE = 40;               //Cỡ chữ
-    private const double MOVE_SPEND_TIME = 8.00;    //Thời gian tồn tại của một danmaku cuộn (điều khiển tốc độ)
-    private const double TOP_SPEND_TIME = 4.00;     //Thời gian tồn tại của danmaku ở trên hoặc dưới
-    private const int PROTECT_LENGTH = 50;          //Phần trăm màn hình cho danmaku cuộn
+    private const int MONITOR_WIDTH = 1920;         //Chi?u r?ng v�ng render khi render ph? d?
+    private const int MONITOR_HEIGHT = 1080;        //Chi?u cao v�ng render khi render ph? d?
+    private const int FONT_SIZE = 40;               //C? ch?
+    private const double MOVE_SPEND_TIME = 8.00;    //Th?i gian t?n t?i c?a m?t danmaku cu?n (di?u khi?n t?c d?)
+    private const double TOP_SPEND_TIME = 4.00;     //Th?i gian t?n t?i c?a danmaku ? tr�n ho?c du?i
+    private const int PROTECT_LENGTH = 50;          //Ph?n tram m�n h�nh cho danmaku cu?n
     public static readonly DanmakuComparer comparer = new();
 
     /*public static async Task DownloadAsync(Page p, string xmlPath, bool aria2c, string aria2cProxy)
@@ -22,11 +22,11 @@ public static class DanmakuUtil
 
     public static DanmakuItem[]? ParseXml(string xmlPath)
     {
-        // Phân tích file xml
+        // Ph�n t�ch file xml
         XmlDocument xmlFile = new();
         XmlReaderSettings settings = new()
         {
-            IgnoreComments = true//Bỏ qua comment trong tài liệu
+            IgnoreComments = true//B? qua comment trong t�i li?u
         };
         var danmakus = new List<DanmakuItem>();
         using (var reader = XmlReader.Create(xmlPath, settings))
@@ -37,7 +37,7 @@ public static class DanmakuUtil
             }
             catch (Exception ex)
             {
-                LogDebug("Xảy ra lỗi khi phân tích xml phụ đề: {0}", ex.ToString());
+                LogDebug("X?y ra l?i khi ph�n t�ch xml ph? d?: {0}", ex.ToString());
                 return null;
             }
         }
@@ -69,17 +69,17 @@ public static class DanmakuUtil
     }
 
     /// <summary>
-    /// Lưu thành file phụ đề ASS
+    /// Luu th�nh file ph? d? ASS
     /// </summary>
     /// <param name="danmakus">Danmaku</param>
-    /// <param name="outputPath">Đường dẫn lưu</param>
+    /// <param name="outputPath">�u?ng d?n luu</param>
     /// <returns></returns>
     public static async Task SaveAsAssAsync(DanmakuItem[] danmakus, string outputPath)
     {
         var sb = new StringBuilder();
-        // Header file phụ đề ASS
+        // Header file ph? d? ASS
         sb.AppendLine("[Script Info]");
-        sb.AppendLine("Script Updated By: BBDown(https://github.com/nilaoda/BBDown)");
+        sb.AppendLine("Script Updated By: KennDev(https://github.com/nilaoda/KennDev)");
         sb.AppendLine("ScriptType: v4.00+");
         sb.AppendLine($"PlayResX: {MONITOR_WIDTH}");
         sb.AppendLine($"PlayResY: {MONITOR_HEIGHT}");
@@ -90,11 +90,11 @@ public static class DanmakuUtil
         sb.AppendLine("YCbCr Matrix: TV.601");
         sb.AppendLine("[V4+ Styles]");
         sb.AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
-        sb.AppendLine($"Style: BBDOWN_Style, SimHei, {FONT_SIZE}, &H00FFFFFF, &H00FFFFFF, &H00000000, &H00000000, 0, 0, 0, 0, 100, 100, 0.00, 0.00, 1, 2, 0, 7, 0, 0, 0, 0");
+        sb.AppendLine($"Style: KennDev_Style, SimHei, {FONT_SIZE}, &H00FFFFFF, &H00FFFFFF, &H00000000, &H00000000, 0, 0, 0, 0, 100, 100, 0.00, 0.00, 1, 2, 0, 7, 0, 0, 0, 0");
         sb.AppendLine("[Events]");
         sb.AppendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
             
-        PositionController controller = new();   // Bộ điều khiển vị trí danmaku
+        PositionController controller = new();   // B? di?u khi?n v? tr� danmaku
         Array.Sort(danmakus, comparer);
         foreach (DanmakuItem danmaku in danmakus)
         {
@@ -111,7 +111,7 @@ public static class DanmakuUtil
             {
                 effect += $"\\c&{danmaku.Color}&";
             }
-            sb.AppendLine($"Dialogue: 2,{danmaku.StartTime},{danmaku.EndTime},BBDOWN_Style,,0000,0000,0000,,{{{effect}}}{danmaku.Content}");
+            sb.AppendLine($"Dialogue: 2,{danmaku.StartTime},{danmaku.EndTime},KennDev_Style,,0000,0000,0000,,{{{effect}}}{danmaku.Content}");
         }
 
         await File.WriteAllTextAsync(outputPath, sb.ToString(), Encoding.UTF8);
@@ -119,8 +119,8 @@ public static class DanmakuUtil
 
     protected class PositionController
     {
-        readonly int maxLine = MONITOR_HEIGHT * PROTECT_LENGTH / FONT_SIZE / 100;    //Tổng số dòng
-        // Hàng đợi danmaku của ba vị trí, ghi lại thời gian kết thúc danmaku
+        readonly int maxLine = MONITOR_HEIGHT * PROTECT_LENGTH / FONT_SIZE / 100;    //T?ng s? d�ng
+        // H�ng d?i danmaku c?a ba v? tr�, ghi l?i th?i gian k?t th�c danmaku
 
         readonly List<double> moveQueue = new();
         readonly List<double> topQueue = new();
@@ -138,7 +138,7 @@ public static class DanmakuUtil
 
         public int UpdatePosition(int type, double time, int length)
         {
-            // Lấy vị trí khả dụng
+            // L?y v? tr� kh? d?ng
             List<double> vs;
             double displayTime = TOP_SPEND_TIME;
             if (type == POS_BOTTOM)
@@ -157,7 +157,7 @@ public static class DanmakuUtil
             for (int i = 0; i < maxLine; i++)
             {
                 if (time >= vs[i])
-                {   // Danmaku này đã kết thúc, cập nhật thông tin vị trí
+                {   // Danmaku n�y d� k?t th�c, c?p nh?t th�ng tin v? tr�
                     vs[i] = time + displayTime;
                     return i * FONT_SIZE;
                 }
@@ -208,21 +208,21 @@ public static class DanmakuUtil
             return hour.ToString() + string.Format(":{0:D2}:", minute) + string.Format("{0:00.00}", second);
         }
         public string Content { get; set; } = "";
-        // Nội dung danmaku
+        // N?i dung danmaku
         public string StartTime { get; set; } = "";
-        // Thời gian xuất hiện
+        // Th?i gian xu?t hi?n
         public double Second { get; set; } = 0.00;
-        // Thời gian xuất hiện (tính bằng giây)
+        // Th?i gian xu?t hi?n (t�nh b?ng gi�y)
         public string EndTime { get; set; } = "";
-        // Thời gian biến mất
+        // Th?i gian bi?n m?t
         public int DanmakuMode { get; set; } = POS_MOVE;
-        // Loại danmaku
+        // Lo?i danmaku
         public string FontSize { get; set; } = "";
-        // Cỡ chữ
+        // C? ch?
         public string Color { get; set; } = "";
-        // Màu sắc
+        // M�u s?c
         public string Timestamp { get; set; } = "";
-        // Dấu thời gian
+        // D?u th?i gian
     }
 
     public class DanmakuComparer : IComparer<DanmakuItem>
@@ -235,7 +235,7 @@ public static class DanmakuUtil
         }
     }
 
-    private const int POS_MOVE = 1;     //Danmaku cuộn
-    private const int POS_TOP = 2;      //Danmaku ở trên
-    private const int POS_BOTTOM = 3;   //Danmaku ở dưới
+    private const int POS_MOVE = 1;     //Danmaku cu?n
+    private const int POS_TOP = 2;      //Danmaku ? tr�n
+    private const int POS_BOTTOM = 3;   //Danmaku ? du?i
 }

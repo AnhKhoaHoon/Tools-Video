@@ -1,13 +1,13 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 /// <summary>
-/// Phân tích thư mục yêu thích
+/// Ph�n t�ch thu m?c y�u th�ch
 /// https://space.bilibili.com/3/favlist
 ///
 /// </summary>
@@ -18,7 +18,7 @@ public class FavListFetcher : IFetcher
         id = id[6..];
         var favId = id.Split(':')[0];
         var mid = id.Split(':')[1];
-        //Tìm thư mục yêu thích mặc định
+        //T�m thu m?c y�u th�ch m?c d?nh
         if (favId == "")
         {
             var favListApi = $"https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid={mid}";
@@ -52,9 +52,9 @@ public class FavListFetcher : IFetcher
 
         foreach (var m in medias)
         {
-            //Chỉ xử lý loại video (có thể chỉ định type=2 trong query param)
+            //Ch? x? l� lo?i video (c� th? ch? d?nh type=2 trong query param)
             // if (m.GetProperty("type").GetInt32() != 2) continue;
-            //Chỉ xử lý video chưa hết hạn
+            //Ch? x? l� video chua h?t h?n
             if (m.GetProperty("attr").GetInt32() != 0) continue;
 
             var pageCount = m.GetProperty("page").GetInt32();

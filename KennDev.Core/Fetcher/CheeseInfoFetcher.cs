@@ -1,9 +1,9 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 public class CheeseInfoFetcher : IFetcher
 {

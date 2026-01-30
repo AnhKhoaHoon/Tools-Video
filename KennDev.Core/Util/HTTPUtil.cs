@@ -1,8 +1,8 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Logger;
 
-namespace BBDown.Core.Util;
+namespace KennDev.Core.Util;
 
 public static class HTTPUtil
 {
@@ -47,7 +47,7 @@ public static class HTTPUtil
         webRequest.Headers.CacheControl = CacheControlHeaderValue.Parse("no-cache");
         webRequest.Headers.Connection.Clear();
 
-        LogDebug("Lấy nội dung trang web: Url: {0}, Headers: {1}", url, webRequest.Headers);
+        LogDebug("L?y n?i dung trang web: Url: {0}, Headers: {1}", url, webRequest.Headers);
         var webResponse = (await AppHttpClient.SendAsync(webRequest, HttpCompletionOption.ResponseHeadersRead)).EnsureSuccessStatusCode();
 
         string htmlCode = await webResponse.Content.ReadAsStringAsync();
@@ -55,7 +55,7 @@ public static class HTTPUtil
         return htmlCode;
     }
 
-    // Ghi đè xử lý chuyển hướng, tự động theo dõi nhiều chuyển hướng
+    // Ghi d� x? l� chuy?n hu?ng, t? d?ng theo d�i nhi?u chuy?n hu?ng
     public static async Task<string> GetWebLocationAsync(string url)
     {
         using var webRequest = new HttpRequestMessage(HttpMethod.Head, url);
@@ -64,7 +64,7 @@ public static class HTTPUtil
         webRequest.Headers.CacheControl = CacheControlHeaderValue.Parse("no-cache");
         webRequest.Headers.Connection.Clear();
 
-        LogDebug("Lấy địa chỉ chuyển hướng trang web: Url: {0}, Headers: {1}", url, webRequest.Headers);
+        LogDebug("L?y d?a ch? chuy?n hu?ng trang web: Url: {0}, Headers: {1}", url, webRequest.Headers);
         var webResponse = (await AppHttpClient.SendAsync(webRequest, HttpCompletionOption.ResponseHeadersRead)).EnsureSuccessStatusCode();
         string location = webResponse.RequestMessage.RequestUri.AbsoluteUri;
         LogDebug("Location: {0}", location);

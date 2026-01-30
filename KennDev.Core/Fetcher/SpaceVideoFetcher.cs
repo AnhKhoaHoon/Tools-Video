@@ -1,9 +1,9 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Util.HTTPUtil;
-using static BBDown.Core.Logger;
+using static KennDev.Core.Util.HTTPUtil;
+using static KennDev.Core.Logger;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 public class SpaceVideoFetcher : IFetcher
 {
@@ -33,13 +33,13 @@ public class SpaceVideoFetcher : IFetcher
             urls.AddRange(await GetVideosByPageAsync(pageNumber, pageSize, id));
         }
         await File.WriteAllTextAsync($"Video_dang_cua_{userName}.txt", string.Join(Environment.NewLine, urls));
-        Log("Hiện tại trình tải không hỗ trợ tải tất cả video của người dùng, tuy nhiên chương trình đã lấy được tất cả địa chỉ video của người dùng này, bạn có thể sử dụng batch script hoặc các phương tiện khác để gọi chương trình này và tải hàng loạt. Trên Windows bạn có thể dùng code sau:");
+        Log("Hi?n t?i tr�nh t?i kh�ng h? tr? t?i t?t c? video c?a ngu?i d�ng, tuy nhi�n chuong tr�nh d� l?y du?c t?t c? d?a ch? video c?a ngu?i d�ng n�y, b?n c� th? s? d?ng batch script ho?c c�c phuong ti?n kh�c d? g?i chuong tr�nh n�y v� t?i h�ng lo?t. Tr�n Windows b?n c� th? d�ng code sau:");
         Console.WriteLine();
         Console.WriteLine(@"@echo Off
-For /F %%a in (urls.txt) Do (BBDown.exe ""%%a"")
+For /F %%a in (urls.txt) Do (KennDev.exe ""%%a"")
 pause");
         Console.WriteLine();
-        throw new Exception("Tạm thời chưa hỗ trợ tính năng này");
+        throw new Exception("T?m th?i chua h? tr? t�nh nang n�y");
     }
 
     static async Task<List<string>> GetVideosByPageAsync(int pageNumber, int pageSize, string mid)

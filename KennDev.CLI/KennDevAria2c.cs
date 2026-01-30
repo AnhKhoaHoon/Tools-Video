@@ -1,10 +1,10 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace BBDown;
+namespace KennDev;
 
-static class BBDownAria2c
+static class KennDevAria2c
 {
     public static string ARIA2C = "aria2c";
 

@@ -1,17 +1,17 @@
-﻿using QRCoder;
+using QRCoder;
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using static BBDown.BBDownUtil;
-using static BBDown.Core.Logger;
+using static KennDev.KennDevUtil;
+using static KennDev.Core.Logger;
 using System.Text;
 using System.Text.Json;
 using System.Net.Http;
-using BBDown.Core.Util;
+using KennDev.Core.Util;
 
-namespace BBDown;
+namespace KennDev;
 
-internal static class BBDownLoginUtil
+internal static class KennDevLoginUtil
 {
     public static async Task<string> GetLoginStatusAsync(string qrcodeKey)
     {
@@ -23,19 +23,19 @@ internal static class BBDownLoginUtil
     {
         try
         {
-            Log("Đang lấy địa chỉ đăng nhập...");
+            Log("�ang l?y d?a ch? dang nh?p...");
             string loginUrl = "https://passport.bilibili.com/x/passport-login/web/qrcode/generate?source=main-fe-header";
             string url = JsonDocument.Parse(await HTTPUtil.GetWebSourceAsync(loginUrl)).RootElement.GetProperty("data").GetProperty("url").ToString();
             string qrcodeKey = GetQueryString("qrcode_key", url);
             //Log(oauthKey);
             //Log(url);
             bool flag = false;
-            Log("Đang tạo mã QR...");
+            Log("�ang t?o m� QR...");
             QRCodeGenerator qrGenerator = new();
             QRCodeData qrCodeData = qrGenerator.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
             PngByteQRCode pngByteCode = new(qrCodeData);
             await File.WriteAllBytesAsync("qrcode.png", pngByteCode.GetGraphic(7));
-            Log("Tạo mã QR thành công: qrcode.png, vui lòng mở và quét, hoặc quét mã QR đã in");
+            Log("T?o m� QR th�nh c�ng: qrcode.png, vui l�ng m? v� qu�t, ho?c qu�t m� QR d� in");
             var consoleQRCode = new ConsoleQRCode(qrCodeData);
             consoleQRCode.GetGraphic();
 
@@ -46,27 +46,27 @@ internal static class BBDownLoginUtil
                 int code = JsonDocument.Parse(w).RootElement.GetProperty("data").GetProperty("code").GetInt32();
                 if (code == 86038)
                 {
-                    LogColor("Mã QR đã hết hạn, vui lòng thực hiện lại lệnh đăng nhập.");
+                    LogColor("M� QR d� h?t h?n, vui l�ng th?c hi?n l?i l?nh dang nh?p.");
                     break;
                 }
-                else if (code == 86101) //Chờ quét mã
+                else if (code == 86101) //Ch? qu�t m�
                 {
                     continue;
                 }
-                else if (code == 86090) //Chờ xác nhận
+                else if (code == 86090) //Ch? x�c nh?n
                 {
                     if (!flag)
                     {
-                        Log("Quét mã thành công, vui lòng xác nhận...");
+                        Log("Qu�t m� th�nh c�ng, vui l�ng x�c nh?n...");
                         flag = !flag;
                     }
                 }
                 else
                 {
                     string cc = JsonDocument.Parse(w).RootElement.GetProperty("data").GetProperty("url").ToString();
-                    Log("Đăng nhập thành công: SESSDATA=" + GetQueryString("SESSDATA", cc));
-                    //Xuất cookie, escape dấu phẩy tiếng Anh nếu không sẽ gặp vấn đề trong một số trường hợp
-                    await File.WriteAllTextAsync(Path.Combine(Program.APP_DIR, "BBDown.data"), cc[(cc.IndexOf('?') + 1)..].Replace("&", ";").Replace(",", "%2C"));
+                    Log("�ang nh?p th�nh c�ng: SESSDATA=" + GetQueryString("SESSDATA", cc));
+                    //Xu?t cookie, escape d?u ph?y ti?ng Anh n?u kh�ng s? g?p v?n d? trong m?t s? tru?ng h?p
+                    await File.WriteAllTextAsync(Path.Combine(Program.APP_DIR, "KennDev.data"), cc[(cc.IndexOf('?') + 1)..].Replace("&", ";").Replace(",", "%2C"));
                     File.Delete("qrcode.png");
                     break;
                 }
@@ -82,17 +82,17 @@ internal static class BBDownLoginUtil
             string loginUrl = "https://passport.snm0516.aisee.tv/x/passport-tv-login/qrcode/auth_code";
             string pollUrl = "https://passport.bilibili.com/x/passport-tv-login/qrcode/poll";
             var parms = GetTVLoginParms();
-            Log("Đang lấy địa chỉ đăng nhập...");
+            Log("�ang l?y d?a ch? dang nh?p...");
             byte[] responseArray = await (await HTTPUtil.AppHttpClient.PostAsync(loginUrl, new FormUrlEncodedContent(parms.ToDictionary()))).Content.ReadAsByteArrayAsync();
             string web = Encoding.UTF8.GetString(responseArray);
             string url = JsonDocument.Parse(web).RootElement.GetProperty("data").GetProperty("url").ToString();
             string authCode = JsonDocument.Parse(web).RootElement.GetProperty("data").GetProperty("auth_code").ToString();
-            Log("Đang tạo mã QR...");
+            Log("�ang t?o m� QR...");
             QRCodeGenerator qrGenerator = new();
             QRCodeData qrCodeData = qrGenerator.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
             PngByteQRCode pngByteCode = new(qrCodeData);
             await File.WriteAllBytesAsync("qrcode.png", pngByteCode.GetGraphic(7));
-            Log("Tạo mã QR thành công: qrcode.png, vui lòng mở và quét, hoặc quét mã QR đã in");
+            Log("T?o m� QR th�nh c�ng: qrcode.png, vui l�ng m? v� qu�t, ho?c qu�t m� QR d� in");
             var consoleQRCode = new ConsoleQRCode(qrCodeData);
             consoleQRCode.GetGraphic();
             parms.Set("auth_code", authCode);
@@ -107,19 +107,19 @@ internal static class BBDownLoginUtil
                 string code = JsonDocument.Parse(web).RootElement.GetProperty("code").ToString();
                 if (code == "86038")
                 {
-                    LogColor("Mã QR đã hết hạn, vui lòng thực hiện lại lệnh đăng nhập.");
+                    LogColor("M� QR d� h?t h?n, vui l�ng th?c hi?n l?i l?nh dang nh?p.");
                     break;
                 }
-                else if (code == "86039") //Chờ quét mã
+                else if (code == "86039") //Ch? qu�t m�
                 {
                     continue;
                 }
                 else
                 {
                     string cc = JsonDocument.Parse(web).RootElement.GetProperty("data").GetProperty("access_token").ToString();
-                    Log("Đăng nhập thành công: AccessToken=" + cc);
-                    //Xuất cookie
-                    await File.WriteAllTextAsync(Path.Combine(Program.APP_DIR, "BBDownTV.data"), "access_token=" + cc);
+                    Log("�ang nh?p th�nh c�ng: AccessToken=" + cc);
+                    //Xu?t cookie
+                    await File.WriteAllTextAsync(Path.Combine(Program.APP_DIR, "KennDevTV.data"), "access_token=" + cc);
                     File.Delete("qrcode.png");
                     break;
                 }

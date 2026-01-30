@@ -1,92 +1,92 @@
-﻿using System;
+using System;
 using System.CommandLine;
 using System.CommandLine.Binding;
 using System.CommandLine.Parsing;
 using System.Threading.Tasks;
 
-namespace BBDown;
+namespace KennDev;
 
 internal static class CommandLineInvoker
 {
-    private static readonly Argument<string> Url = new("url", description: "Địa chỉ video hoặc av|bv|BV|ep|ss");
-    private static readonly Option<bool> UseTvApi = new(["--use-tv-api", "-tv"], "Sử dụng chế độ phân tích TV");
-    private static readonly Option<bool> UseAppApi = new(["--use-app-api", "-app"], "Sử dụng chế độ phân tích APP");
-    private static readonly Option<bool> UseIntlApi = new(["--use-intl-api", "-intl"], "Sử dụng chế độ phân tích quốc tế (video Đông Nam Á)");
-    private static readonly Option<bool> UseMP4box = new(["--use-mp4box"], "Sử dụng MP4Box để ghép file");
-    private static readonly Option<string> EncodingPriority = new(["--encoding-priority", "-e"], "Ưu tiên mã hóa video và audio, phân cách bằng dấu phẩy. Ví dụ: \"hevc,av1,avc,flac,eac3,m4a\"");
-    private static readonly Option<string> DfnPriority = new(["--dfn-priority", "-q"], "Ưu tiên chất lượng, phân cách bằng dấu phẩy. Ví dụ: \"8K Ultra HD, 1080P Cao, HDR, Dolby Vision\"");
-    private static readonly Option<bool> OnlyShowInfo = new(["--only-show-info", "-info"], "Chỉ phân tích mà không tải xuống");
-    private static readonly Option<bool> HideStreams = new(["--hide-streams", "-hs"], "Không hiển thị tất cả các luồng audio/video có sẵn");
-    private static readonly Option<bool> Interactive = new(["--interactive", "-ia"], "Chọn chất lượng tương tác");
-    private static readonly Option<bool> ShowAll = new(["--show-all"], "Hiển thị tất cả tiêu đề các phần");
-    private static readonly Option<bool> UseAria2c = new(["--use-aria2c", "-aria2"], "Sử dụng aria2c để tải xuống (bạn cần chuẩn bị sẵn file thực thi)");
-    private static readonly Option<string> Aria2cArgs = new(["--aria2c-args"], "Tham số bổ sung cho aria2c (mặc định bao gồm \"-x16 -s16 -j16 -k 5M\", lưu ý escape chuỗi khi sử dụng)");
-    private static readonly Option<bool> MultiThread = new(["--multi-thread", "-mt"], "Sử dụng tải đa luồng (mặc định bật)");
-    private static readonly Option<string> SelectPage = new(["--select-page", "-p"], "Chọn phần hoặc phạm vi phần: (-p 8 hoặc -p 1,2 hoặc -p 3-5 hoặc -p ALL hoặc -p LAST hoặc -p 3,5,LATEST)");
-    private static readonly Option<bool> SimplyMux = new(["--simply-mux"], "Ghép đơn giản, không thêm mô tả, tác giả, v.v.");
-    private static readonly Option<bool> AudioOnly = new(["--audio-only"], "Chỉ tải audio");
-    private static readonly Option<bool> VideoOnly = new(["--video-only"], "Chỉ tải video");
-    private static readonly Option<bool> DanmakuOnly = new(["--danmaku-only"], "Chỉ tải danmaku (bình luận trôi)");
-    private static readonly Option<bool> CoverOnly = new(["--cover-only"], "Chỉ tải ảnh bìa");
-    private static readonly Option<bool> SubOnly = new(["--sub-only"], "Chỉ tải phụ đề");
-    private static readonly Option<bool> Debug = new(["--debug"], "Xuất log debug");
-    private static readonly Option<bool> SkipMux = new(["--skip-mux"], "Bỏ qua bước ghép file");
-    private static readonly Option<bool> SkipSubtitle = new(["--skip-subtitle"], "Bỏ qua tải phụ đề");
-    private static readonly Option<bool> SkipCover = new(["--skip-cover"], "Bỏ qua tải ảnh bìa");
-    private static readonly Option<bool> ForceHttp = new(["--force-http"], "Ép sử dụng HTTP thay vì HTTPS khi tải (mặc định bật)");
-    private static readonly Option<bool> DownloadDanmaku = new(["--download-danmaku", "-dd"], "Tải danmaku (bình luận trôi)");
-    private static readonly Option<string> DownloadDanmakuFormats = new(["--download-danmaku-formats", "-ddf"], $"Chỉ định định dạng danmaku cần tải, phân cách bằng dấu phẩy, có thể chọn {string.Join('/', BBDownDanmakuFormatInfo.AllFormatNames)}, mặc định: \"{string.Join(',', BBDownDanmakuFormatInfo.AllFormatNames)}\"");
-    private static readonly Option<bool> SkipAi = new(["--skip-ai"], description: "Bỏ qua tải phụ đề AI (mặc định bật)");
-    private static readonly Option<bool> VideoAscending = new(["--video-ascending"], "Video tăng dần (ưu tiên dung lượng nhỏ nhất)");
-    private static readonly Option<bool> AudioAscending = new(["--audio-ascending"], "Audio tăng dần (ưu tiên dung lượng nhỏ nhất)");
-    private static readonly Option<bool> AllowPcdn = new(["--allow-pcdn"], "Không thay thế tên miền PCDN, chỉ sử dụng khi không thể tải với cài đặt thông thường và --upos-host");
-    private static readonly Option<string> Language = new(["--language"], "Đặt mã ngôn ngữ audio khi ghép, ví dụ: chi, jpn, v.v.");
-    private static readonly Option<string> UserAgent = new(["--user-agent", "-ua"], "Chỉ định user-agent, nếu không sẽ sử dụng user-agent ngẫu nhiên");
-    private static readonly Option<string> Cookie = new(["--cookie", "-c"], "Đặt chuỗi cookie để tải nội dung VIP từ giao diện web");
-    private static readonly Option<string> AccessToken = new(["--access-token", "-token"], "Đặt access_token để tải nội dung VIP từ giao diện TV/APP");
-    private static readonly Option<string> WorkDir = new(["--work-dir"], "Đặt thư mục làm việc của chương trình");
-    private static readonly Option<string> FFmpegPath = new(["--ffmpeg-path"], "Đặt đường dẫn ffmpeg");
-    private static readonly Option<string> Mp4boxPath = new(["--mp4box-path"], "Đặt đường dẫn mp4box");
-    private static readonly Option<string> Aria2cPath = new(["--aria2c-path"], "Đặt đường dẫn aria2c");
-    private static readonly Option<string> UposHost = new(["--upos-host"], "Tùy chỉnh máy chủ upos");
-    private static readonly Option<bool> ForceReplaceHost = new(["--force-replace-host"], "Ép thay thế host máy chủ tải xuống (mặc định bật)");
-    private static readonly Option<bool> SaveArchivesToFile = new(["--save-archives-to-file"], "Lưu video đã tải vào file cục bộ để bỏ qua khi tải lại");
-    private static readonly Option<string> DelayPerPage = new(["--delay-per-page"], "Đặt thời gian chờ giữa các phần khi tải (đơn vị: giây, mặc định không chờ)");
+    private static readonly Argument<string> Url = new("url", description: "�?a ch? video ho?c av|bv|BV|ep|ss");
+    private static readonly Option<bool> UseTvApi = new(["--use-tv-api", "-tv"], "S? d?ng ch? d? ph�n t�ch TV");
+    private static readonly Option<bool> UseAppApi = new(["--use-app-api", "-app"], "S? d?ng ch? d? ph�n t�ch APP");
+    private static readonly Option<bool> UseIntlApi = new(["--use-intl-api", "-intl"], "S? d?ng ch? d? ph�n t�ch qu?c t? (video ��ng Nam �)");
+    private static readonly Option<bool> UseMP4box = new(["--use-mp4box"], "S? d?ng MP4Box d? gh�p file");
+    private static readonly Option<string> EncodingPriority = new(["--encoding-priority", "-e"], "Uu ti�n m� h�a video v� audio, ph�n c�ch b?ng d?u ph?y. V� d?: \"hevc,av1,avc,flac,eac3,m4a\"");
+    private static readonly Option<string> DfnPriority = new(["--dfn-priority", "-q"], "Uu ti�n ch?t lu?ng, ph�n c�ch b?ng d?u ph?y. V� d?: \"8K Ultra HD, 1080P Cao, HDR, Dolby Vision\"");
+    private static readonly Option<bool> OnlyShowInfo = new(["--only-show-info", "-info"], "Ch? ph�n t�ch m� kh�ng t?i xu?ng");
+    private static readonly Option<bool> HideStreams = new(["--hide-streams", "-hs"], "Kh�ng hi?n th? t?t c? c�c lu?ng audio/video c� s?n");
+    private static readonly Option<bool> Interactive = new(["--interactive", "-ia"], "Ch?n ch?t lu?ng tuong t�c");
+    private static readonly Option<bool> ShowAll = new(["--show-all"], "Hi?n th? t?t c? ti�u d? c�c ph?n");
+    private static readonly Option<bool> UseAria2c = new(["--use-aria2c", "-aria2"], "S? d?ng aria2c d? t?i xu?ng (b?n c?n chu?n b? s?n file th?c thi)");
+    private static readonly Option<string> Aria2cArgs = new(["--aria2c-args"], "Tham s? b? sung cho aria2c (m?c d?nh bao g?m \"-x16 -s16 -j16 -k 5M\", luu � escape chu?i khi s? d?ng)");
+    private static readonly Option<bool> MultiThread = new(["--multi-thread", "-mt"], "S? d?ng t?i da lu?ng (m?c d?nh b?t)");
+    private static readonly Option<string> SelectPage = new(["--select-page", "-p"], "Ch?n ph?n ho?c ph?m vi ph?n: (-p 8 ho?c -p 1,2 ho?c -p 3-5 ho?c -p ALL ho?c -p LAST ho?c -p 3,5,LATEST)");
+    private static readonly Option<bool> SimplyMux = new(["--simply-mux"], "Gh�p don gi?n, kh�ng th�m m� t?, t�c gi?, v.v.");
+    private static readonly Option<bool> AudioOnly = new(["--audio-only"], "Ch? t?i audio");
+    private static readonly Option<bool> VideoOnly = new(["--video-only"], "Ch? t?i video");
+    private static readonly Option<bool> DanmakuOnly = new(["--danmaku-only"], "Ch? t?i danmaku (b�nh lu?n tr�i)");
+    private static readonly Option<bool> CoverOnly = new(["--cover-only"], "Ch? t?i ?nh b�a");
+    private static readonly Option<bool> SubOnly = new(["--sub-only"], "Ch? t?i ph? d?");
+    private static readonly Option<bool> Debug = new(["--debug"], "Xu?t log debug");
+    private static readonly Option<bool> SkipMux = new(["--skip-mux"], "B? qua bu?c gh�p file");
+    private static readonly Option<bool> SkipSubtitle = new(["--skip-subtitle"], "B? qua t?i ph? d?");
+    private static readonly Option<bool> SkipCover = new(["--skip-cover"], "B? qua t?i ?nh b�a");
+    private static readonly Option<bool> ForceHttp = new(["--force-http"], "�p s? d?ng HTTP thay v� HTTPS khi t?i (m?c d?nh b?t)");
+    private static readonly Option<bool> DownloadDanmaku = new(["--download-danmaku", "-dd"], "T?i danmaku (b�nh lu?n tr�i)");
+    private static readonly Option<string> DownloadDanmakuFormats = new(["--download-danmaku-formats", "-ddf"], $"Ch? d?nh d?nh d?ng danmaku c?n t?i, ph�n c�ch b?ng d?u ph?y, c� th? ch?n {string.Join('/', KennDevDanmakuFormatInfo.AllFormatNames)}, m?c d?nh: \"{string.Join(',', KennDevDanmakuFormatInfo.AllFormatNames)}\"");
+    private static readonly Option<bool> SkipAi = new(["--skip-ai"], description: "B? qua t?i ph? d? AI (m?c d?nh b?t)");
+    private static readonly Option<bool> VideoAscending = new(["--video-ascending"], "Video tang d?n (uu ti�n dung lu?ng nh? nh?t)");
+    private static readonly Option<bool> AudioAscending = new(["--audio-ascending"], "Audio tang d?n (uu ti�n dung lu?ng nh? nh?t)");
+    private static readonly Option<bool> AllowPcdn = new(["--allow-pcdn"], "Kh�ng thay th? t�n mi?n PCDN, ch? s? d?ng khi kh�ng th? t?i v?i c�i d?t th�ng thu?ng v� --upos-host");
+    private static readonly Option<string> Language = new(["--language"], "�?t m� ng�n ng? audio khi gh�p, v� d?: chi, jpn, v.v.");
+    private static readonly Option<string> UserAgent = new(["--user-agent", "-ua"], "Ch? d?nh user-agent, n?u kh�ng s? s? d?ng user-agent ng?u nhi�n");
+    private static readonly Option<string> Cookie = new(["--cookie", "-c"], "�?t chu?i cookie d? t?i n?i dung VIP t? giao di?n web");
+    private static readonly Option<string> AccessToken = new(["--access-token", "-token"], "�?t access_token d? t?i n?i dung VIP t? giao di?n TV/APP");
+    private static readonly Option<string> WorkDir = new(["--work-dir"], "�?t thu m?c l�m vi?c c?a chuong tr�nh");
+    private static readonly Option<string> FFmpegPath = new(["--ffmpeg-path"], "�?t du?ng d?n ffmpeg");
+    private static readonly Option<string> Mp4boxPath = new(["--mp4box-path"], "�?t du?ng d?n mp4box");
+    private static readonly Option<string> Aria2cPath = new(["--aria2c-path"], "�?t du?ng d?n aria2c");
+    private static readonly Option<string> UposHost = new(["--upos-host"], "T�y ch?nh m�y ch? upos");
+    private static readonly Option<bool> ForceReplaceHost = new(["--force-replace-host"], "�p thay th? host m�y ch? t?i xu?ng (m?c d?nh b?t)");
+    private static readonly Option<bool> SaveArchivesToFile = new(["--save-archives-to-file"], "Luu video d� t?i v�o file c?c b? d? b? qua khi t?i l?i");
+    private static readonly Option<string> DelayPerPage = new(["--delay-per-page"], "�?t th?i gian ch? gi?a c�c ph?n khi t?i (don v?: gi�y, m?c d?nh kh�ng ch?)");
     private static readonly Option<string> FilePattern = new(["--file-pattern", "-F"], 
-        $"Sử dụng biến nội tại để tùy chỉnh tên file cho video đơn:\r\n\r\n" + 
-        $"<videoTitle>: Tiêu đề chính của video\r\n" + 
-        $"<pageNumber>: Số thứ tự phần\r\n" + 
-        $"<pageNumberWithZero>: Số thứ tự phần (có số 0 đằng trước)\r\n" + 
-        $"<pageTitle>: Tiêu đề phần\r\n" + 
-        $"<bvid>: Mã BV của video\r\n" + 
-        $"<aid>: aid của video\r\n" + 
-        $"<cid>: cid của video\r\n" + 
-        $"<dfn>: Chất lượng video\r\n" + 
-        $"<res>: Độ phân giải video\r\n" + 
-        $"<fps>: Tốc độ khung hình\r\n" + 
-        $"<videoCodecs>: Mã hóa video\r\n" + 
+        $"S? d?ng bi?n n?i t?i d? t�y ch?nh t�n file cho video don:\r\n\r\n" + 
+        $"<videoTitle>: Ti�u d? ch�nh c?a video\r\n" + 
+        $"<pageNumber>: S? th? t? ph?n\r\n" + 
+        $"<pageNumberWithZero>: S? th? t? ph?n (c� s? 0 d?ng tru?c)\r\n" + 
+        $"<pageTitle>: Ti�u d? ph?n\r\n" + 
+        $"<bvid>: M� BV c?a video\r\n" + 
+        $"<aid>: aid c?a video\r\n" + 
+        $"<cid>: cid c?a video\r\n" + 
+        $"<dfn>: Ch?t lu?ng video\r\n" + 
+        $"<res>: �? ph�n gi?i video\r\n" + 
+        $"<fps>: T?c d? khung h�nh\r\n" + 
+        $"<videoCodecs>: M� h�a video\r\n" + 
         $"<videoBandwidth>: Bitrate video\r\n" + 
-        $"<audioCodecs>: Mã hóa audio\r\n" + 
+        $"<audioCodecs>: M� h�a audio\r\n" + 
         $"<audioBandwidth>: Bitrate audio\r\n" + 
-        $"<ownerName>: Tên người đăng\r\n" + 
-        $"<ownerMid>: Mid của người đăng\r\n" + 
-        $"<publishDate>: Ngày phát hành bộ sưu tập/anime/series\r\n" + 
-        $"<videoDate>: Ngày phát hành video (phần của video có cùng ngày với <publishDate>)\r\n" + 
-        $"<apiType>: Loại API (TV/APP/INTL/WEB)\r\n\r\n" + 
-        $"Mặc định: {Program.SinglePageDefaultSavePath}\r\n");
-    private static readonly Option<string> MultiFilePattern = new(["--multi-file-pattern", "-M"], $"Sử dụng biến nội tại để tùy chỉnh tên file cho video nhiều phần:\r\n\r\nMặc định: {Program.MultiPageDefaultSavePath}\r\n");
-    private static readonly Option<string> Host = new(["--host"], "Chỉ định BiliPlus host (sử dụng BiliPlus cần access_token, không cần cookie, máy chủ phân tích có thể truy cập hầu hết quyền của tài khoản bạn!)");
-    private static readonly Option<string> EpHost = new(["--ep-host"], "Chỉ định BiliPlus EP host (để proxy api.bilibili.com/pgc/view/web/season, hầu hết máy chủ phân tích không hỗ trợ proxy giao diện này)");
-    private static readonly Option<string> TvHost = new(["--tv-host"], "Tùy chỉnh Host yêu cầu giao diện TV (để proxy api.snm0516.aisee.tv)");
-    private static readonly Option<string> Area = new(["--area"], "(hk|tw|th) Bắt buộc khi sử dụng BiliPlus, chỉ định vùng BiliPlus");
-    private static readonly Option<string> ConfigFile = new(["--config-file"], "Đọc file cấu hình BBDown cục bộ được chỉ định (mặc định: BBDown.config)");
-    private static readonly Option<string> Aria2cProxy = new(["--aria2c-proxy"], "Cấu hình địa chỉ proxy khi sử dụng aria2c để tải") { IsHidden = true };
-    private static readonly Option<bool> OnlyHevc = new(["--only-hevc", "-hevc"], "Chỉ tải mã hóa hevc") { IsHidden = true };
-    private static readonly Option<bool> OnlyAvc = new(["--only-avc", "-avc"], "Chỉ tải mã hóa avc") { IsHidden = true };
-    private static readonly Option<bool> OnlyAv1 = new(["--only-av1", "-av1"], "Chỉ tải mã hóa av1") { IsHidden = true };
-    private static readonly Option<bool> AddDfnSubfix = new(["--add-dfn-subfix"], "Thêm hậu tố chất lượng vào file, ví dụ: XXX[1080P Cao]") { IsHidden = true };
-    private static readonly Option<bool> NoPaddingPageNum = new(["--no-padding-page-num"], "Không thêm số 0 vào số thứ tự phần") { IsHidden = true };
-    private static readonly Option<bool> BandwithAscending = new(["--bandwith-ascending"], "Bitrate tăng dần (ưu tiên dung lượng nhỏ nhất)") { IsHidden = true };
+        $"<ownerName>: T�n ngu?i dang\r\n" + 
+        $"<ownerMid>: Mid c?a ngu?i dang\r\n" + 
+        $"<publishDate>: Ng�y ph�t h�nh b? suu t?p/anime/series\r\n" + 
+        $"<videoDate>: Ng�y ph�t h�nh video (ph?n c?a video c� c�ng ng�y v?i <publishDate>)\r\n" + 
+        $"<apiType>: Lo?i API (TV/APP/INTL/WEB)\r\n\r\n" + 
+        $"M?c d?nh: {Program.SinglePageDefaultSavePath}\r\n");
+    private static readonly Option<string> MultiFilePattern = new(["--multi-file-pattern", "-M"], $"S? d?ng bi?n n?i t?i d? t�y ch?nh t�n file cho video nhi?u ph?n:\r\n\r\nM?c d?nh: {Program.MultiPageDefaultSavePath}\r\n");
+    private static readonly Option<string> Host = new(["--host"], "Ch? d?nh BiliPlus host (s? d?ng BiliPlus c?n access_token, kh�ng c?n cookie, m�y ch? ph�n t�ch c� th? truy c?p h?u h?t quy?n c?a t�i kho?n b?n!)");
+    private static readonly Option<string> EpHost = new(["--ep-host"], "Ch? d?nh BiliPlus EP host (d? proxy api.bilibili.com/pgc/view/web/season, h?u h?t m�y ch? ph�n t�ch kh�ng h? tr? proxy giao di?n n�y)");
+    private static readonly Option<string> TvHost = new(["--tv-host"], "T�y ch?nh Host y�u c?u giao di?n TV (d? proxy api.snm0516.aisee.tv)");
+    private static readonly Option<string> Area = new(["--area"], "(hk|tw|th) B?t bu?c khi s? d?ng BiliPlus, ch? d?nh v�ng BiliPlus");
+    private static readonly Option<string> ConfigFile = new(["--config-file"], "�?c file c?u h�nh KennDev c?c b? du?c ch? d?nh (m?c d?nh: KennDev.config)");
+    private static readonly Option<string> Aria2cProxy = new(["--aria2c-proxy"], "C?u h�nh d?a ch? proxy khi s? d?ng aria2c d? t?i") { IsHidden = true };
+    private static readonly Option<bool> OnlyHevc = new(["--only-hevc", "-hevc"], "Ch? t?i m� h�a hevc") { IsHidden = true };
+    private static readonly Option<bool> OnlyAvc = new(["--only-avc", "-avc"], "Ch? t?i m� h�a avc") { IsHidden = true };
+    private static readonly Option<bool> OnlyAv1 = new(["--only-av1", "-av1"], "Ch? t?i m� h�a av1") { IsHidden = true };
+    private static readonly Option<bool> AddDfnSubfix = new(["--add-dfn-subfix"], "Th�m h?u t? ch?t lu?ng v�o file, v� d?: XXX[1080P Cao]") { IsHidden = true };
+    private static readonly Option<bool> NoPaddingPageNum = new(["--no-padding-page-num"], "Kh�ng th�m s? 0 v�o s? th? t? ph?n") { IsHidden = true };
+    private static readonly Option<bool> BandwithAscending = new(["--bandwith-ascending"], "Bitrate tang d?n (uu ti�n dung lu?ng nh? nh?t)") { IsHidden = true };
 
 
     class MyOptionBinder : BinderBase<MyOption>

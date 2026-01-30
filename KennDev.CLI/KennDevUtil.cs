@@ -10,13 +10,13 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Logger;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Logger;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown;
+namespace KennDev;
 
-static partial class BBDownUtil
+static partial class KennDevUtil
 {
     public static async Task CheckUpdateAsync()
     {
@@ -24,8 +24,8 @@ static partial class BBDownUtil
         {
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
             string nowVer = $"{ver.Major}.{ver.Minor}.{ver.Build}";
-            string redirectUrl = await GetWebLocationAsync("https://github.com/nilaoda/BBDown/releases/latest");
-            string latestVer = redirectUrl.Replace("https://github.com/nilaoda/BBDown/releases/tag/", "");
+            string redirectUrl = await GetWebLocationAsync("https://github.com/nilaoda/KennDev/releases/latest");
+            string latestVer = redirectUrl.Replace("https://github.com/nilaoda/KennDev/releases/tag/", "");
             if (nowVer != latestVer && !latestVer.StartsWith("https"))
             {
                 Console.Title = $"Phát hiện phiên bản mới: {latestVer}";
@@ -464,7 +464,7 @@ static partial class BBDownUtil
             {
                 StartInfo = new ProcessStartInfo
                 {
-                    FileName = BBDownMuxer.FFMPEG,
+                    FileName = KennDevMuxer.FFMPEG,
                     Arguments = "-version",
                     UseShellExecute = false,
                     RedirectStandardError = true,

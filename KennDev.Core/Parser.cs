@@ -1,13 +1,13 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
-using static BBDown.Core.Logger;
-using static BBDown.Core.Util.HTTPUtil;
-using static BBDown.Core.Entity.Entity;
+using static KennDev.Core.Logger;
+using static KennDev.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
 using System.Security.Cryptography;
-using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 
-namespace BBDown.Core;
+namespace KennDev.Core;
 
 public static partial class Parser
 {
@@ -46,7 +46,7 @@ public static partial class Parser
         }
         else
         {
-            // Cố gắng cải thiện độ đọc
+            // C? g?ng c?i thi?n d? d?c
             StringBuilder apiBuilder = new();
             apiBuilder.Append($"support_multi_audio=true&from_client=BROWSER&avid={aid}&cid={cid}&fnval=4048&fnver=0&fourk=1");
             if (Config.AREA != "") apiBuilder.Append($"&access_key={Config.TOKEN}&area={Config.AREA}");
@@ -57,15 +57,15 @@ public static partial class Parser
             api = prefix + (bangumi ? apiBuilder.ToString() : WbiSign(apiBuilder.ToString()));
         }
 
-        //Giao diện khóa học
+        //Giao di?n kh�a h?c
         if (cheese) api = api.Replace("/pgc/", "/pugv/");
 
         //Console.WriteLine(api);
         string webJson = await GetWebSourceAsync(api);
-        //Các trường hợp dưới đây thử phân tích từ mã nguồn trang web
-        if (webJson.Contains("\"大会员专享限制\""))
+        //C�c tru?ng h?p du?i d�y th? ph�n t�ch t? m� ngu?n trang web
+        if (webJson.Contains("\"???????\""))
         {
-            Log("Video này cần hội viên VIP, bạn rất có thể cần đăng nhập tài khoản VIP mới có thể tải, đang thử phân tích từ mã nguồn trang web");
+            Log("Video n�y c?n h?i vi�n VIP, b?n r?t c� th? c?n dang nh?p t�i kho?n VIP m?i c� th? t?i, dang th? ph�n t�ch t? m� ngu?n trang web");
             string webUrl = "https://www.bilibili.com/bangumi/play/ep" + epId;
             string webSource = await GetWebSourceAsync(webUrl);
             webJson = PlayerJsonRegex().Match(webSource).Groups[1].Value;
@@ -98,7 +98,7 @@ public static partial class Parser
         var intlCode = "0";
         ParsedResult parsedResult = new();
 
-        //Gọi phân tích
+        //G?i ph�n t�ch
         parsedResult.WebJsonString = await GetPlayJsonAsync(encoding, aidOri, aid, cid, epId, tvApi, intlApi, appApi, qn);
 
         LogDebug(parsedResult.WebJsonString);
@@ -107,7 +107,7 @@ public static partial class Parser
         var respJson = JsonDocument.Parse(parsedResult.WebJsonString);
         var data = respJson.RootElement;
 
-        //Giao diện intl
+        //Giao di?n intl
         if (parsedResult.WebJsonString.Contains("\"stream_list\""))
         {
             int pDur = data.GetProperty("data").GetProperty("video_info").GetProperty("timelength").GetInt32() / 1000;
@@ -161,7 +161,7 @@ public static partial class Parser
 
             return parsedResult;
         }
-        // Xử lý node data một lần
+        // X? l� node data m?t l?n
         string? nodeName = null;
         if (parsedResult.WebJsonString.Contains("\"result\":{"))
         {
@@ -206,7 +206,7 @@ public static partial class Parser
                 try { backgroundAudio = data.GetProperty("dubbing_info").GetProperty("background_audio").EnumerateArray().ToList(); } catch { }
                 try { roleAudio = data.GetProperty("dubbing_info").GetProperty("role_audio_list").EnumerateArray().ToList(); } catch { }
             }
-            //Xử lý audio Dolby
+            //X? l� audio Dolby
             try
             {
                 if (audio != null)
@@ -222,7 +222,7 @@ public static partial class Parser
             }
             catch (Exception) {; }
 
-            //Xử lý Hi-Res không nén
+            //X? l� Hi-Res kh�ng n�n
             try
             {
                 if (audio != null)
@@ -268,7 +268,7 @@ public static partial class Parser
                 }
             }
 
-            //Đây xử lý video không nén lần 2, cần request thêm một lần
+            //��y x? l� video kh�ng n�n l?n 2, c?n request th�m m?t l?n
             if (!reParse && !appApi)
             {
                 reParse = true;
@@ -355,7 +355,7 @@ public static partial class Parser
         }
         else if (parsedResult.WebJsonString.Contains("\"durl\":[")) //flv
         {
-            //Mặc định phân tích với độ phân giải cao nhất
+            //M?c d?nh ph�n t�ch v?i d? ph�n gi?i cao nh?t
             parsedResult.WebJsonString = await GetPlayJsonAsync(encoding, aidOri, aid, cid, epId, tvApi, intlApi, appApi, GetMaxQn());
             data = JsonDocument.Parse(parsedResult.WebJsonString).RootElement;
             root = nodeName == null ? data : nodeName == "video_info" ? data.GetProperty("result").GetProperty(nodeName) : data.GetProperty(nodeName);
@@ -367,19 +367,19 @@ public static partial class Parser
 
             quality = root.GetProperty("quality").ToString();
             videoCodecid = root.GetProperty("video_codecid").ToString();
-            //Lấy tất cả phân đoạn
+            //L?y t?t c? ph�n do?n
             foreach (var node in root.GetProperty("durl").EnumerateArray())
             {
                 parsedResult.Clips.Add(node.GetProperty("url").ToString());
                 size += node.GetProperty("size").GetDouble();
                 length += node.GetProperty("length").GetDouble();
             }
-            //Độ phân giải khả dụng cho chế độ TV
+            //�? ph�n gi?i kh? d?ng cho ch? d? TV
             if (root.TryGetProperty("qn_extras", out JsonElement qnExtras))
             {
                 parsedResult.Dfns.AddRange(qnExtras.EnumerateArray().Select(node => node.GetProperty("qn").ToString()));
             }
-            else if (root.TryGetProperty("accept_quality", out JsonElement acceptQuality)) //Độ phân giải khả dụng cho chế độ không phải TV
+            else if (root.TryGetProperty("accept_quality", out JsonElement acceptQuality)) //�? ph�n gi?i kh? d?ng cho ch? d? kh�ng ph?i TV
             {
                 parsedResult.Dfns.AddRange(acceptQuality.EnumerateArray()
                     .Select(node => node.ToString())
@@ -398,14 +398,14 @@ public static partial class Parser
             if (!parsedResult.VideoTracks.Contains(v)) parsedResult.VideoTracks.Add(v);
         }
 
-        // Chuyển thông tin intro/outro của bangumi thành phân đoạn, hiệu quả dự kiến: Nội dung chính? -> Intro -> Nội dung chính -> Outro
+        // Chuy?n th�ng tin intro/outro c?a bangumi th�nh ph�n do?n, hi?u qu? d? ki?n: N?i dung ch�nh? -> Intro -> N?i dung ch�nh -> Outro
         if (bangumi)
         {
             if (root.TryGetProperty("clip_info_list", out JsonElement clipList))
             {
                 parsedResult.ExtraPoints.AddRange(clipList.EnumerateArray().Select(clip => new ViewPoint()
                     {
-                        title = clip.GetProperty("toastText").ToString().Replace("即将跳过", ""),
+                        title = clip.GetProperty("toastText").ToString().Replace("????", ""),
                         start = clip.GetProperty("start").GetInt32(),
                         end = clip.GetProperty("end").GetInt32()
                     })
@@ -416,7 +416,7 @@ public static partial class Parser
                 foreach (var point in parsedResult.ExtraPoints)
                 {
                     if (lastEnd < point.start)
-                        newPoints.Add(new ViewPoint() { title = "Nội dung chính", start = lastEnd, end = point.start });
+                        newPoints.Add(new ViewPoint() { title = "N?i dung ch�nh", start = lastEnd, end = point.start });
                     newPoints.Add(point);
                     lastEnd = point.end;
                 }
@@ -429,7 +429,7 @@ public static partial class Parser
     }
 
     /// <summary>
-    /// Chuyển đổi mã hóa
+    /// Chuy?n d?i m� h�a
     /// </summary>
     /// <param name="code"></param>
     /// <returns></returns>

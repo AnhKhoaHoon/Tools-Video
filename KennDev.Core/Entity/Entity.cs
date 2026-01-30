@@ -1,7 +1,7 @@
-﻿using BBDown.Core.Util;
+using KennDev.Core.Util;
 using System.Diagnostics.CodeAnalysis;
 
-namespace BBDown.Core.Entity;
+namespace KennDev.Core.Entity;
 
 public static class Entity
 {

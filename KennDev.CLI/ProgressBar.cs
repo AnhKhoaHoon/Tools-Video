@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Threading;
 
 /**
  * From https://gist.github.com/DanielSWolf/0ab6a96899cc5377bf54
  */
-namespace BBDown;
+namespace KennDev;
 
 class ProgressBar : IDisposable, IProgress<double>
 {
@@ -20,14 +20,14 @@ class ProgressBar : IDisposable, IProgress<double>
 	private bool disposed = false;
 	private int animationIndex = 0;
 
-	//Tính toán tốc độ
+	//T�nh to�n t?c d?
 	private readonly TimeSpan speedCalcInterval = TimeSpan.FromSeconds(1);
 	private long lastDownloadedBytes = 0;
 	private long downloadedBytes = 0;
 	private string speedString = "";
 	private readonly Timer speedTimer;
 
-	//Dùng cho chế độ server, cập nhật tiến trình tác vụ tải xuống
+	//D�ng cho ch? d? server, c?p nh?t ti?n tr�nh t�c v? t?i xu?ng
 	private DownloadTask? RelatedTask = null;
 
 	public ProgressBar(DownloadTask? task = null)
@@ -73,7 +73,7 @@ class ProgressBar : IDisposable, IProgress<double>
 			if (downloadedBytes > 0 && downloadedBytes - lastDownloadedBytes > 0)
 			{
 				var delta = downloadedBytes - lastDownloadedBytes;
-				speedString = " - " + BBDownUtil.FormatFileSize(delta) + "/s";
+				speedString = " - " + KennDevUtil.FormatFileSize(delta) + "/s";
 				lastDownloadedBytes = downloadedBytes;
 				if (RelatedTask is not null) 
 				{

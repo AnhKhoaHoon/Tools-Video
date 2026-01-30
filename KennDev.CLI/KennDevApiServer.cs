@@ -9,14 +9,14 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
-using BBDown.Core;
+using KennDev.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-namespace BBDown;
+namespace KennDev;
 
-public class BBDownApiServer
+public class KennDevApiServer
 {
     private WebApplication? app;
     private readonly List<DownloadTask> runningTasks = [];
@@ -114,7 +114,7 @@ public class BBDownApiServer
 
     private async Task<DownloadTask> AddDownloadTaskAsync(MyOption option)
     {
-        var aid = await BBDownUtil.GetAvIdAsync(option.Url);
+        var aid = await KennDevUtil.GetAvIdAsync(option.Url);
         DownloadTask? runningTask = runningTasks.FirstOrDefault(task => task.Aid == aid);
         if (runningTask is not null)
         {

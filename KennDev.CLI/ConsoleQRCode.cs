@@ -1,7 +1,7 @@
-ï»¿using QRCoder;
+using QRCoder;
 using System;
 
-namespace BBDown;
+namespace KennDev;
 
 public class ConsoleQRCode : AbstractQRCode
 {
@@ -21,7 +21,7 @@ public class ConsoleQRCode : AbstractQRCode
             for (int x = 0; x < QrCodeData.ModuleMatrix[y].Count; x++)
             {
                 Console.ForegroundColor = QrCodeData.ModuleMatrix[y][x] ? darkColor : lightColor;
-                Console.Write("â–ˆâ–ˆ");
+                Console.Write("¦¦");
             }
             Console.BackgroundColor = darkColor;
             Console.WriteLine("");

@@ -1,48 +1,48 @@
-﻿using static BBDown.Core.Entity.Entity;
+using static KennDev.Core.Entity.Entity;
 
-namespace BBDown.Core.Entity;
+namespace KennDev.Core.Entity;
 
 public class VInfo
 {
     /// <summary>
-    /// Tiêu đề video
+    /// Ti�u d? video
     /// </summary>
     public required string Title { get; set; }
 
     /// <summary>
-    /// Mô tả video
+    /// M� t? video
     /// </summary>
     public required string Desc { get; set; }
 
     /// <summary>
-    /// Ảnh bìa video
+    /// ?nh b�a video
     /// </summary>
     public required string Pic { get; set; }
 
     /// <summary>
-    /// Thời gian đăng video
+    /// Th?i gian dang video
     /// </summary>
     public required long PubTime { get; set; }
     public bool IsBangumi { get; set; }
     public bool IsCheese { get; set; }
 
     /// <summary>
-    /// Bangumi đã hoàn thành chưa
+    /// Bangumi d� ho�n th�nh chua
     /// </summary>
     public bool IsBangumiEnd { get; set; }
 
     /// <summary>
-    /// Index video dùng để xác định tập hiện tại cho bangumi hoặc khóa học
+    /// Index video d�ng d? x�c d?nh t?p hi?n t?i cho bangumi ho?c kh�a h?c
     /// </summary>
     public string? Index { get; set; }
 
     /// <summary>
-    /// Thông tin phần video
+    /// Th�ng tin ph?n video
     /// </summary>
     public required List<Page> PagesInfo { get; set; }
 
     /// <summary>
-    /// Có phải video tương tác không
+    /// C� ph?i video tuong t�c kh�ng
     /// </summary>
     public bool IsSteinGate { get; set; }
 }

@@ -1,11 +1,11 @@
-Ôªøusing BBDown.Core.Fetcher;
+using KennDev.Core.Fetcher;
 
-namespace BBDown.Core;
+namespace KennDev.Core;
 
 public static class FetcherFactory
 {
     /// <summary>
-    /// L·∫•y b·ªô ph√¢n t√≠ch Info theo c√°c t√¨nh hu·ªëng kh√°c nhau
+    /// L?y b? ph‚n tÌch Info theo c·c tÏnh hu?ng kh·c nhau
     /// </summary>
     /// <param name="aidOri"></param>
     /// <returns>IFetcher</returns>

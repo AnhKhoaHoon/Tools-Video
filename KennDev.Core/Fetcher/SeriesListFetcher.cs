@@ -1,20 +1,20 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 /// <summary>
-/// Phân tích danh sách (Series)
+/// Ph�n t�ch danh s�ch (Series)
 /// https://space.bilibili.com/23630128/channel/seriesdetail?sid=340933
 /// </summary>
 public class SeriesListFetcher : IFetcher
 {
     public async Task<VInfo> FetchAsync(string id)
     {
-        //Sử dụng code từ BBDownMediaListFetcher.cs
-        //Chỉ thay đổi id = id.Substring(12); và type=5 trong địa chỉ API
+        //S? d?ng code t? KennDevMediaListFetcher.cs
+        //Ch? thay d?i id = id.Substring(12); v� type=5 trong d?a ch? API
         id = id[12..];
         var api = $"https://api.bilibili.com/x/v1/medialist/info?type=5&biz_id={id}&tid=0";
         var json = await GetWebSourceAsync(api);
@@ -37,7 +37,7 @@ public class SeriesListFetcher : IFetcher
             hasMore = data.GetProperty("has_more").GetBoolean();
             foreach (var m in data.GetProperty("media_list").EnumerateArray())
             {
-                // Chỉ xử lý các video chưa hết hạn (giữ logic giống với phân tích danh sách yêu thích)
+                // Ch? x? l� c�c video chua h?t h?n (gi? logic gi?ng v?i ph�n t�ch danh s�ch y�u th�ch)
                 if (m.TryGetProperty("attr", out var attrElem) && attrElem.GetInt32() != 0)
                     continue;
 
@@ -51,7 +51,7 @@ public class SeriesListFetcher : IFetcher
                         m.GetProperty("id").ToString(),
                         page.GetProperty("id").ToString(),
                         "", //epid
-                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 phần dùng tiêu đề ngoài, nhiều phần ghép tiêu đề con bên trong
+                        pageCount == 1 ? m.GetProperty("title").ToString() : $"{m.GetProperty("title")}_P{page.GetProperty("page")}_{page.GetProperty("title")}", //1 ph?n d�ng ti�u d? ngo�i, nhi?u ph?n gh�p ti�u d? con b�n trong
                         page.GetProperty("duration").GetInt32(),
                         page.GetProperty("dimension").GetProperty("width").ToString() + "x" + page.GetProperty("dimension").GetProperty("height").ToString(),
                         m.GetProperty("pubtime").GetInt64(),

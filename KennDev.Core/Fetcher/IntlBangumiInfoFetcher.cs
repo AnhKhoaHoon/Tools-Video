@@ -1,10 +1,10 @@
-﻿using BBDown.Core.Entity;
+using KennDev.Core.Entity;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using static BBDown.Core.Entity.Entity;
-using static BBDown.Core.Util.HTTPUtil;
+using static KennDev.Core.Entity.Entity;
+using static KennDev.Core.Util.HTTPUtil;
 
-namespace BBDown.Core.Fetcher;
+namespace KennDev.Core.Fetcher;
 
 public partial class IntlBangumiInfoFetcher : IFetcher
 {
@@ -84,8 +84,8 @@ public partial class IntlBangumiInfoFetcher : IFetcher
 
         foreach (var page in pages)
         {
-            //Bỏ qua giới thiệu
-            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "预告") continue;
+            //B? qua gi?i thi?u
+            if (page.TryGetProperty("badge", out JsonElement badge) && badge.ToString() == "??") continue;
             string res = "";
             try
             {

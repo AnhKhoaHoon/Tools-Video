@@ -1,4 +1,4 @@
-﻿namespace BBDown.Core;
+namespace KennDev.Core;
 
 public static class Logger
 {
