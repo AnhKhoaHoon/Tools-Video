@@ -6,11 +6,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using BBDown.GUI.Services;
+using KennDev.VideoTools.Services;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
 
-namespace BBDown.GUI
+namespace KennDev.VideoTools
 {
     public partial class MainWindowPro : Window
     {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace BBDown.GUI.Services
+namespace KennDev.VideoTools.Services
 {
     /// <summary>
     /// Dịch vụ tự động tạo video review phim

@@ -9,7 +9,7 @@ using System.Windows;
 using System.Windows.Navigation;
 using Microsoft.Win32;
 
-namespace BBDown.GUI
+namespace KennDev.VideoTools
 {
     public partial class MainWindow : Window
     {

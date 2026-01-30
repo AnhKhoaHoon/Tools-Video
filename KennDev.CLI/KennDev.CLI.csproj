@@ -3,15 +3,19 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>1.6.3</Version>
-    <Description>BBDown是一个免费且便捷高效的哔哩哔哩下载/解析软件.</Description>
-    <PackageProjectUrl>https://github.com/nilaoda/BBDown</PackageProjectUrl>
+    <Version>1.0.0</Version>
+    <Description>KennDev CLI - Công cụ dòng lệnh tải video đa nền tảng</Description>
+    <PackageProjectUrl>https://github.com/CuongKenn/Tools-Video</PackageProjectUrl>
     <StartupObject></StartupObject>
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>BBDown</ToolCommandName>
+    <ToolCommandName>KennDev</ToolCommandName>
     <PackageOutputPath>./nupkg</PackageOutputPath>
     <Nullable>enable</Nullable>
+    <AssemblyName>KennDev.CLI</AssemblyName>
+    <RootNamespace>KennDev.CLI</RootNamespace>
+    <Authors>KennDev</Authors>
+    <Company>KennDev</Company>
+    <Copyright>Copyright © 2026 KennDev. All rights reserved.</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\BBDown.Core\BBDown.Core.csproj" />
+    <ProjectReference Include="..\KennDev.Core\KennDev.Core.csproj" />
   </ItemGroup>
 
 </Project>

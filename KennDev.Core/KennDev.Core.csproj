@@ -5,6 +5,11 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AssemblyName>KennDev.Core</AssemblyName>
+    <RootNamespace>KennDev.Core</RootNamespace>
+    <Authors>KennDev</Authors>
+    <Company>KennDev</Company>
+    <Copyright>Copyright © 2026 KennDev. All rights reserved.</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

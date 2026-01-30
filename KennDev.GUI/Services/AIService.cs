@@ -5,7 +5,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-namespace BBDown.GUI.Services
+namespace KennDev.VideoTools.Services
 {
     /// <summary>
     /// Dịch vụ AI tích hợp - Text-to-Speech, Speech-to-Text, Scene Detection

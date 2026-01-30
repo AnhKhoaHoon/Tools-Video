@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace BBDown.GUI.Services
+namespace KennDev.VideoTools.Services
 {
     /// <summary>
     /// Dịch vụ chỉnh sửa video - Cắt, ghép, thêm text, watermark, effects

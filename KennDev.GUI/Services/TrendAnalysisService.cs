@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BBDown.GUI.Services
+namespace KennDev.VideoTools.Services
 {
     /// <summary>
     /// Service phân tích xu hướng video trên YouTube, TikTok - Phiên bản nâng cao

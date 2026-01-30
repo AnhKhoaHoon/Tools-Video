@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BBDown.GUI.Services
+namespace KennDev.VideoTools.Services
 {
     /// <summary>
     /// Dịch vụ tải xuống hỗ trợ nhiều platform (YouTube, TikTok, Bilibili, Facebook...)
