@@ -6,15 +6,21 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <AssemblyName>BBDown.GUI</AssemblyName>
+    <AssemblyName>VideoStudioPro</AssemblyName>
     <RootNamespace>BBDown.GUI</RootNamespace>
-    <Version>1.0.0</Version>
-    <Description>BBDown GUI - Công cụ tải video Bilibili với giao diện hiện đại</Description>
-    <Authors>BBDown Team</Authors>
+    <Version>2.0.0</Version>
+    <Description>Video Studio Pro - Tải video, Edit, Auto Review với AI</Description>
+    <Authors>Video Studio Pro Team</Authors>
+    <Product>Video Studio Pro</Product>
+    <Copyright>Copyright © 2024</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\BBDown.Core\BBDown.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ookii.Dialogs.Wpf" Version="5.0.1" />
   </ItemGroup>
 
 </Project>
