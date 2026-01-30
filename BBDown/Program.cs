@@ -38,7 +38,7 @@ partial class Program
         }
         catch (Exception ex)
         {
-            LogError($"格式化日期出错: {ex.Message}");
+            LogError($"Lỗi định dạng ngày: {ex.Message}");
             return ts.ToString();
         }
     }
@@ -69,28 +69,28 @@ partial class Program
         var rootCommand = CommandLineInvoker.GetRootCommand(RunApp);
         Command loginCommand = new(
             "login",
-            "通过APP扫描二维码以登录您的WEB账号");
+            "Quét mã QR bằng APP để đăng nhập tài khoản WEB của bạn");
         rootCommand.AddCommand(loginCommand);
         Command loginTVCommand = new(
             "logintv",
-            "通过APP扫描二维码以登录您的TV账号");
+            "Quét mã QR bằng APP để đăng nhập tài khoản TV của bạn");
         rootCommand.AddCommand(loginTVCommand);
         var serverUrlOpt = new Option<string>(
             ["--listen", "-l"],
-            description: "服务器监听url");
+            description: "URL lắng nghe của máy chủ");
         Command runAsServerCommand = new(
                 "serve",
-                "以服务器模式运行")
+                "Chạy ở chế độ máy chủ")
             { serverUrlOpt };
         runAsServerCommand.SetHandler(StartServer, serverUrlOpt);
         rootCommand.AddCommand(runAsServerCommand);
-        rootCommand.Description = "BBDown是一个免费且便捷高效的哔哩哔哩下载/解析软件.";
+        rootCommand.Description = "BBDown là phần mềm tải/phân tích Bilibili miễn phí, tiện lợi và hiệu quả.";
         rootCommand.TreatUnmatchedTokensAsErrors = true;
 
-        //WEB登录
+        //Đăng nhập WEB
         loginCommand.SetHandler(BBDownLoginUtil.LoginWEB);
 
-        //TV登录
+        //Đăng nhập TV
         loginTVCommand.SetHandler(BBDownLoginUtil.LoginTV);
 
         var parser = new CommandLineBuilder(rootCommand)
@@ -108,19 +108,19 @@ partial class Program
         var newArgsList = new List<string>();
         var commandLineResult = rootCommand.Parse(args);
 
-        //显式抛出异常
+        //Ném ngoại lệ tường minh
         if (commandLineResult.Errors.Any())
         {
             Console.ForegroundColor = ConsoleColor.Red;
             Console.Error.WriteLine(commandLineResult.Errors.First().Message);
             Console.ResetColor();
-            Console.Error.WriteLine($"请使用 BBDown --help 查看帮助");
+            Console.Error.WriteLine($"Vui lòng sử dụng BBDown --help để xem trợ giúp");
             return 1;
         }
 
         if (commandLineResult.CommandResult.Command.Name.ToLower() != Path.GetFileNameWithoutExtension(Environment.ProcessPath)!.ToLower() && Path.GetFileNameWithoutExtension(Environment.ProcessPath)!.ToLower() != "dotnet")
         {
-            // 服务器模式需要完整的arg列表
+            // Chế độ server cần danh sách arg đầy đủ
             if (commandLineResult.CommandResult.Command.Name.ToLower() == "serve")
             {
                 return await parser.InvokeAsync(args.ToArray());
@@ -152,10 +152,10 @@ partial class Program
         var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
         Console.Write($"BBDown version {ver.Major}.{ver.Minor}.{ver.Build}, Bilibili Downloader.\r\n");
         Console.ResetColor();
-        Console.Write("遇到问题请首先到以下地址查阅有无相关信息：\r\nhttps://github.com/nilaoda/BBDown/issues\r\n");
+        Console.Write("Nếu gặp vấn đề, vui lòng kiểm tra thông tin tại địa chỉ sau:\r\nhttps://github.com/nilaoda/BBDown/issues\r\n");
         Console.WriteLine();
 
-        //处理配置文件
+        //Xử lý file cấu hình
         BBDownConfigParser.HandleConfig(newArgsList, rootCommand);
 
         return await parser.InvokeAsync(newArgsList.ToArray());
@@ -163,7 +163,7 @@ partial class Program
 
     private static Task RunApp(MyOption myOption)
     {
-        //检测更新
+        //Kiểm tra cập nhật
         _ = CheckUpdateAsync();
         return DoWorkAsync(myOption);
     }
@@ -171,7 +171,7 @@ partial class Program
     private static void StartServer(string? listenUrl)
     {
         var defaultListenUrl = "http://0.0.0.0:23333";
-        //检测更新
+        //Kiểm tra cập nhật
         _ = CheckUpdateAsync();
         var server = new BBDownApiServer();
         server.SetUpServer();
@@ -182,23 +182,23 @@ partial class Program
         bool downloadDanmaku, BBDownDanmakuFormat[] downloadDanmakuFormats, string input, string savePathFormat, string lang, string aidOri, int delay)
         SetUpWork(MyOption myOption)
     {
-        //处理废弃选项
+        //Xử lý tùy chọn đã lỗi thời
         HandleDeprecatedOptions(myOption);
 
-        //处理冲突选项
+        //Xử lý tùy chọn xung đột
         HandleConflictingOptions(myOption);
 
-        //寻找并设置所需的二进制文件路径
+        //Tìm và thiết lập đường dẫn file nhị phân cần thiết
         FindBinaries(myOption);
 
-        //切换工作目录
+        //Chuyển thư mục làm việc
         ChangeWorkingDir(myOption);
 
-        //解析优先级
+        //Phân tích ưu tiên
         var encodingPriority = ParseEncodingPriority(myOption, out var firstEncoding);
         var dfnPriority = ParseDfnPriority(myOption);
 
-        //优先使用用户设置的UA
+        //Ưu tiên sử dụng UA do người dùng thiết lập
         HTTPUtil.UserAgent = string.IsNullOrEmpty(myOption.UserAgent) ? HTTPUtil.UserAgent : myOption.UserAgent;
 
         bool downloadDanmaku = myOption.DownloadDanmaku || myOption.DanmakuOnly;
@@ -207,7 +207,7 @@ partial class Program
         string input = myOption.Url;
         string savePathFormat = myOption.FilePattern;
         string lang = myOption.Language;
-        string aidOri = ""; //原始aid
+        string aidOri = ""; //aid gốc
         int delay = Convert.ToInt32(myOption.DelayPerPage);
         Config.DEBUG_LOG = myOption.Debug;
         Config.HOST = myOption.Host;
@@ -218,35 +218,35 @@ partial class Program
         Config.TOKEN = myOption.AccessToken.Replace("access_token=", "");
 
         LogDebug("AppDirectory: {0}", APP_DIR);
-        LogDebug("运行参数：{0}", JsonSerializer.Serialize(myOption, MyOptionJsonContext.Default.MyOption));
+        LogDebug("Tham số chạy: {0}", JsonSerializer.Serialize(myOption, MyOptionJsonContext.Default.MyOption));
         return (encodingPriority, dfnPriority, firstEncoding, downloadDanmaku, downloadDanmakuFormats, input, savePathFormat, lang, aidOri, delay);
     }
 
     public static async Task<(string fetchedAid, VInfo vInfo, string apiType)> GetVideoInfoAsync(MyOption myOption, string aidOri, string input)
     {
-        // 加载认证信息
+        // Tải thông tin xác thực
         LoadCredentials(myOption);
 
-        // 检测是否登录了账号
+        // Kiểm tra xem đã đăng nhập tài khoản chưa
         if (myOption is { UseIntlApi: false, UseTvApi: false } && Config.AREA == "")
         {
-            Log("检测账号登录...");
+            Log("Đang kiểm tra đăng nhập tài khoản...");
             if (!await CheckLogin(Config.COOKIE))
             {
-                LogWarn("你尚未登录B站账号, 解析可能受到限制");
+                LogWarn("Bạn chưa đăng nhập tài khoản Bilibili, việc phân tích có thể bị hạn chế");
             }
         }
 
-        Log("获取aid...");
+        Log("Đang lấy aid...");
         aidOri = await GetAvIdAsync(input);
-        Log($"获取aid结束: {aidOri}");
+        Log($"Lấy aid hoàn tất: {aidOri}");
 
         if (string.IsNullOrEmpty(aidOri))
         {
-            throw new Exception("输入有误");
+            throw new Exception("Đầu vào không hợp lệ");
         }
 
-        Log("获取视频信息...");
+        Log("Đang lấy thông tin video...");
         IFetcher fetcher = FetcherFactory.CreateFetcher(aidOri, myOption.UseIntlApi);
         VInfo? vInfo = null;
 
@@ -257,50 +257,50 @@ partial class Program
         }
         catch (KeyNotFoundException e)
         {
-            if (e.Message != "Arg_KeyNotFound") throw; // 错误消息不符合预期，抛出异常
-            if (aidOri.StartsWith("cheese:")) throw; // 已经按课程查找过，不再重复尝试
+            if (e.Message != "Arg_KeyNotFound") throw; // Thông báo lỗi không như mong đợi, ném ngoại lệ
+            if (aidOri.StartsWith("cheese:")) throw; // Đã tìm theo khóa học, không thử lại
 
-            LogWarn("未找到此 EP/SS 对应番剧信息, 正在尝试按课程查找。");
+            LogWarn("Không tìm thấy thông tin anime tương ứng với EP/SS này, đang thử tìm theo khóa học.");
 
             aidOri = aidOri.Replace("ep", "cheese");
-            Log("新的 aid: " + aidOri);
+            Log("aid mới: " + aidOri);
 
             if (string.IsNullOrEmpty(aidOri))
             {
-                throw new Exception("输入有误");
+                throw new Exception("Đầu vào không hợp lệ");
             }
 
-            Log("获取视频信息...");
+            Log("Đang lấy thông tin video...");
             fetcher = FetcherFactory.CreateFetcher(aidOri, myOption.UseIntlApi);
             vInfo = await fetcher.FetchAsync(aidOri);
         }
 
         string title = vInfo.Title;
         long pubTime = vInfo.PubTime;
-        LogColor("视频标题: " + title);
+        LogColor("Tiêu đề video: " + title);
         if (pubTime != 0)
         {
-            Log("发布时间: " + FormatTimeStamp(pubTime, "yyyy-MM-dd HH:mm:ss zzz"));
+            Log("Thời gian đăng: " + FormatTimeStamp(pubTime, "yyyy-MM-dd HH:mm:ss zzz"));
         }
         var bvid = vInfo.PagesInfo.FirstOrDefault()?.bvid;
         if (!string.IsNullOrEmpty(bvid) && !myOption.UseIntlApi)
         {
-            Log($"视频URL: https://www.bilibili.com/video/{bvid}/");
+            Log($"URL video: https://www.bilibili.com/video/{bvid}/");
         }
         var mid = vInfo.PagesInfo.FirstOrDefault(p => !string.IsNullOrEmpty(p.ownerMid))?.ownerMid;
         if (!string.IsNullOrEmpty(mid))
         {
-            Log($"UP主页: https://space.bilibili.com/{mid}");
+            Log($"Trang UP: https://space.bilibili.com/{mid}");
         }
 
         if (vInfo.IsSteinGate && myOption.UseTvApi)
         {
-            Log("视频为互动视频，暂时不支持tv下载，修改为默认下载");
+            Log("Video là video tương tác, tạm thời không hỗ trợ tải qua TV, chuyển sang tải mặc định");
             myOption.UseTvApi = false;
         }
         string apiType = myOption.UseTvApi ? "TV" : (myOption.UseAppApi ? "APP" : (myOption.UseIntlApi ? "INTL" : "WEB"));
 
-        //打印分P信息
+        //In thông tin phần P
         List<Page> pagesInfo = vInfo.PagesInfo;
         bool more = false;
         foreach (Page p in pagesInfo)
@@ -330,7 +330,7 @@ partial class Program
         //获取已选择的分P列表
         List<string>? selectedPages = GetSelectedPages(myOption, vInfo, input);
 
-        Log($"共计 {pagesInfo.Count} 个分P, 已选择：" + (selectedPages == null ? "ALL" : string.Join(",", selectedPages)));
+        Log($"Tổng cộng {pagesInfo.Count} phần, đã chọn: " + (selectedPages == null ? "ALL" : string.Join(",", selectedPages)));
         var pagesCount = pagesInfo.Count;
 
         //过滤不需要的分P
@@ -351,17 +351,17 @@ partial class Program
         {
             if (pagesInfo.Count > 1 && delay > 0)
             {
-                Log($"停顿{delay}秒...");
+                Log($"Dừng {delay} giây...");
                 await Task.Delay(delay * 1000);
             }
-            Log($"开始解析P{p.index}: {p.aid}... ({pagesInfo.IndexOf(p) + 1} of {pagesInfo.Count})");
+            Log($"Bắt đầu phân tích P{p.index}: {p.aid}... ({pagesInfo.IndexOf(p) + 1} / {pagesInfo.Count})");
 
             if (myOption.SaveArchivesToFile)
             {
                 if (CheckAidFromFile(p.aid))
                 {
 
-                    Log($"aid: {p.aid}已下载过, 跳过下载...");
+                    Log($"aid: {p.aid} đã tải trước đó, bỏ qua...");
                     continue;
                 }
             }
@@ -375,7 +375,7 @@ partial class Program
             }
         }
 
-        Log("任务完成");
+        Log("Hoàn thành nhiệm vụ");
     }
 
     private static async Task DownloadPageAsync(Page p, MyOption myOption, VInfo vInfo, List<Page> selectedPagesInfo, Dictionary<string, byte> encodingPriority, Dictionary<string, int> dfnPriority,
@@ -393,7 +393,7 @@ partial class Program
         downloadPage:
         try
         {
-            LogDebug("尝试获取章节信息...");
+            LogDebug("Đang thử lấy thông tin chương...");
             p.points = await FetchPointsAsync(p.cid, p.aid);
 
             string videoPath = $"{p.aid}/{p.aid}.P{p.index}.{p.cid}.mp4";
@@ -419,17 +419,17 @@ partial class Program
 
                 if (!myOption.SkipSubtitle && !myOption.DanmakuOnly && !myOption.CoverOnly)
                 {
-                    LogDebug("获取字幕...");
+                    LogDebug("Đang lấy phụ đề...");
                     subtitleInfo = await SubUtil.GetSubtitlesAsync(p.aid, p.cid, p.epid, p.index, myOption.UseIntlApi);
                     if (myOption.SkipAi && subtitleInfo.Any())
                     {
-                        Log($"跳过下载AI字幕");
+                        Log($"Bỏ qua tải phụ đề AI");
                         subtitleInfo = subtitleInfo.Where(s => !s.lan.StartsWith("ai-")).ToList();
                     }
                     foreach (Subtitle s in subtitleInfo)
                     {
-                        Log($"下载字幕 {s.lan} => {SubUtil.GetSubtitleCode(s.lan).Item2}...");
-                        LogDebug("下载：{0}", s.url);
+                        Log($"Tải phụ đề {s.lan} => {SubUtil.GetSubtitleCode(s.lan).Item2}...");
+                        LogDebug("Tải: {0}", s.url);
                         await SubUtil.SaveSubtitleAsync(s.url, s.path);
                         if (myOption.SubOnly && File.Exists(s.path) && File.ReadAllText(s.path) != "")
                         {
@@ -481,12 +481,12 @@ partial class Program
             {
                 if (parsedResult.VideoTracks.Count == 0)
                 {
-                    LogWarn("没有找到符合要求的视频流");
+                    LogWarn("Không tìm thấy luồng video phù hợp");
                     if (myOption.VideoOnly) return;
                 }
                 if (parsedResult.AudioTracks.Count == 0)
                 {
-                    LogWarn("没有找到符合要求的音频流");
+                    LogWarn("Không tìm thấy luồng audio phù hợp");
                     if (myOption.AudioOnly) return;
                 }
 
@@ -544,23 +544,23 @@ partial class Program
                 {
                     var danmakuXmlPath = Path.ChangeExtension(savePath, ".xml");
                     var danmakuAssPath = Path.ChangeExtension(savePath, ".ass");
-                    Log("正在下载弹幕Xml文件");
+                    Log("Đang tải file Xml danmaku");
                     var danmakuUrl = $"https://comment.bilibili.com/{p.cid}.xml";
                     await DownloadFileAsync(danmakuUrl, danmakuXmlPath, downloadConfig);
                     var danmakus = DanmakuUtil.ParseXml(danmakuXmlPath);
                     if (danmakus == null)
                     {
-                        Log("弹幕Xml解析失败, 删除Xml...");
+                        Log("Phân tích danmaku Xml thất bại, xóa Xml...");
                         File.Delete(danmakuXmlPath);
                     }
                     else if (danmakus.Length == 0)
                     {
-                        Log("当前视频没有弹幕, 删除Xml...");
+                        Log("Video này không có danmaku, xóa Xml...");
                         File.Delete(danmakuXmlPath);
                     }
                     else if (downloadDanmakuFormats.Contains(BBDownDanmakuFormat.Ass))
                     {
-                        Log("正在保存弹幕Ass文件...");
+                        Log("Đang lưu file danmaku Ass...");
                         await DanmakuUtil.SaveAsAssAsync(danmakus, danmakuAssPath);
                     }
 
@@ -589,7 +589,7 @@ partial class Program
                     relatedTask?.SavePaths.Add(newCoverPath);
                 }
 
-                Log($"已选择的流:");
+                Log($"Luồng đã chọn:");
                 PrintSelectedTrackInfo(selectedVideo, selectedAudio, p.dur);
 
                 //用户开启了强制替换
@@ -618,32 +618,32 @@ partial class Program
                     //杜比视界, 若ffmpeg版本小于5.0, 使用mp4box封装
                     if (selectedVideo.dfn == Config.qualitys["126"] && !myOption.UseMP4box && !CheckFFmpegDOVI())
                     {
-                        LogWarn($"检测到杜比视界清晰度且您的ffmpeg版本小于5.0,将使用mp4box混流...");
+                        LogWarn($"Phát hiện chất lượng Dolby Vision và phiên bản ffmpeg của bạn nhỏ hơn 5.0, sẽ sử dụng mp4box để ghép...");
                         myOption.UseMP4box = true;
                     }
-                    Log($"开始下载P{p.index}视频...");
+                    Log($"Bắt đầu tải video P{p.index}...");
                     await DownloadTrackAsync(selectedVideo.baseUrl, videoPath, downloadConfig, video: true);
                 }
 
                 if (selectedAudio != null)
                 {
-                    Log($"开始下载P{p.index}音频...");
+                    Log($"Bắt đầu tải audio P{p.index}...");
                     await DownloadTrackAsync(selectedAudio.baseUrl, audioPath, downloadConfig, video: false);
                 }
 
                 if (selectedBackgroundAudio != null)
                 {
                     var backgroundPath = $"{p.aid}/{p.aid}.{p.cid}.P{p.index}.back_ground.m4a";
-                    Log($"开始下载P{p.index}背景配音...");
+                    Log($"Bắt đầu tải nhạc nền P{p.index}...");
                     await DownloadTrackAsync(selectedBackgroundAudio.baseUrl, backgroundPath, downloadConfig, video: false);
-                    audioMaterial.Add(new AudioMaterial("背景音频", "", backgroundPath));
+                    audioMaterial.Add(new AudioMaterial("Audio nền", "", backgroundPath));
                 }
 
                 if (parsedResult.RoleAudioList.Any())
                 {
                     foreach (var role in parsedResult.RoleAudioList)
                     {
-                        Log($"开始下载P{p.index}配音[{role.title}]...");
+                        Log($"Bắt đầu tải lồng tiếng P{p.index}[{role.title}]...");
                         await DownloadTrackAsync(role.audio[aIndex].baseUrl, role.path, downloadConfig, video: false);
                         audioMaterial.Add(new AudioMaterial(role));
                     }
@@ -653,7 +653,7 @@ partial class Program
                 if (!parsedResult.VideoTracks.Any()) videoPath = "";
                 if (!parsedResult.AudioTracks.Any()) audioPath = "";
                 if (myOption.SkipMux) return;
-                Log($"开始合并音视频{(subtitleInfo.Any() ? "和字幕" : "")}...");
+                Log($"Bắt đầu ghép audio video{(subtitleInfo.Any() ? " và phụ đề" : "")}...");
                 if (myOption.AudioOnly)
                     savePath = savePath[..^4] + ".m4a";
 
@@ -668,9 +668,9 @@ partial class Program
                     subtitleInfo, myOption.AudioOnly, myOption.VideoOnly, p.points, p.pubTime, myOption.SimplyMux, isHevc);
                 if (code != 0 || !File.Exists(savePath) || new FileInfo(savePath).Length == 0)
                 {
-                    LogError("合并失败"); return;
+                    LogError("Ghép thất bại"); return;
                 }
-                Log("清理临时文件...");
+                Log("Đang dọn file tạm...");
                 Thread.Sleep(200);
                 if (parsedResult.VideoTracks.Any()) File.Delete(videoPath);
                 if (parsedResult.AudioTracks.Any()) File.Delete(audioPath);
@@ -695,7 +695,7 @@ partial class Program
                 {
                     int i = 0;
                     dfns.ForEach(key => LogColor($"{i++}.{Config.qualitys[key]}"));
-                    Log("请选择最想要的清晰度(输入序号): ", false);
+                    Log("Vui lòng chọn chất lượng mong muốn (nhập số): ", false);
                     Console.ForegroundColor = ConsoleColor.Cyan;
                     vIndex = Convert.ToInt32(Console.ReadLine());
                     if (vIndex > dfns.Count || vIndex < 0) vIndex = 0;
@@ -709,7 +709,7 @@ partial class Program
                     goto reParse;
                 }
 
-                Log($"共计{parsedResult.VideoTracks.Count}条流(共有{clips.Count}个分段).");
+                Log($"Tổng cộng {parsedResult.VideoTracks.Count} luồng (có {clips.Count} phân đoạn).");
                 int index = 0;
                 foreach (var v in parsedResult.VideoTracks)
                 {
@@ -723,7 +723,7 @@ partial class Program
                 savePath = FormatSavePath(savePathFormat, title, parsedResult.VideoTracks.ElementAtOrDefault(vIndex), null, p, pagesCount, apiType, pubTime);
                 if (File.Exists(savePath) && new FileInfo(savePath).Length != 0)
                 {
-                    Log($"{savePath}已存在, 跳过下载...");
+                    Log($"{savePath} đã tồn tại, bỏ qua tải...");
                     relatedTask?.SavePaths.Add(savePath);
                     if (selectedPagesInfo.Count == 1 && Directory.Exists(p.aid))
                     {
@@ -736,16 +736,16 @@ partial class Program
                 {
                     var link = clips[i];
                     videoPath = $"{p.aid}/{p.aid}.P{p.index}.{p.cid}.{i.ToString(pad)}.mp4";
-                    Log($"开始下载P{p.index}视频, 片段({(i + 1).ToString(pad)}/{clips.Count})...");
+                    Log($"Bắt đầu tải video P{p.index}, phân đoạn ({(i + 1).ToString(pad)}/{clips.Count})...");
                     await DownloadTrackAsync(link, videoPath, downloadConfig, video: true);
                 }
-                Log($"下载P{p.index}完毕");
-                Log("开始合并分段...");
+                Log($"Tải P{p.index} hoàn tất");
+                Log("Bắt đầu ghép các phân đoạn...");
                 var files = GetFiles(Path.GetDirectoryName(videoPath)!, ".mp4");
                 videoPath = $"{p.aid}/{p.aid}.P{p.index}.{p.cid}.mp4";
                 BBDownMuxer.MergeFLV(files, videoPath);
                 if (myOption.SkipMux) return;
-                Log($"开始混流视频{(subtitleInfo.Any() ? "和字幕" : "")}...");
+                Log($"Bắt đầu ghép video{(subtitleInfo.Any() ? " và phụ đề" : "")}...");
                 if (myOption.AudioOnly)
                     savePath = savePath[..^4] + ".m4a";
                 int code = BBDownMuxer.MuxAV(false, p.bvid, videoPath, "", audioMaterial, savePath,
@@ -758,9 +758,9 @@ partial class Program
                     subtitleInfo, myOption.AudioOnly, myOption.VideoOnly, p.points, p.pubTime, myOption.SimplyMux);
                 if (code != 0 || !File.Exists(savePath) || new FileInfo(savePath).Length == 0)
                 {
-                    LogError("合并失败"); return;
+                    LogError("Ghép thất bại"); return;
                 }
-                Log("清理临时文件...");
+                Log("Đang dọn file tạm...");
                 Thread.Sleep(200);
                 if (parsedResult.VideoTracks.Count != 0) File.Delete(videoPath);
                 foreach (var s in subtitleInfo) File.Delete(s.path);
@@ -772,7 +772,7 @@ partial class Program
             }
             else
             {
-                LogError("解析此分P失败(建议--debug查看详细信息)");
+                LogError("Phân tích phần này thất bại (khuyên dùng --debug để xem chi tiết)");
                 if (parsedResult.WebJsonString.Length < 100)
                 {
                     LogError(parsedResult.WebJsonString);
@@ -788,7 +788,7 @@ partial class Program
         {
             if (++retryCount > 2) throw;
             LogError(ex.Message);
-            LogWarn("下载出现异常, 3秒后将进行自动重试...");
+            LogWarn("Tải gặp lỗi, sẽ thử lại sau 3 giây...");
             await Task.Delay(3000);
             goto downloadPage;
         }
@@ -809,7 +809,7 @@ partial class Program
             Console.BackgroundColor = ConsoleColor.Red;
             Console.ForegroundColor = ConsoleColor.White;
             var msg = Config.DEBUG_LOG ? e.ToString() : e.Message;
-            Console.Write($"{msg}{Environment.NewLine}请尝试升级到最新版本后重试!");
+            Console.Write($"{msg}{Environment.NewLine}Vui lòng thử nâng cấp lên phiên bản mới nhất!");
             Console.ResetColor();
             Console.WriteLine();
             Thread.Sleep(1);

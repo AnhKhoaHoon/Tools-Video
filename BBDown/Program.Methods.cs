@@ -17,60 +17,60 @@ internal partial class Program
 {
 
     /// <summary>
-    /// 兼容旧版本命令行参数并给出警告
+    /// Tương thích với tham số dòng lệnh phiên bản cũ và đưa ra cảnh báo
     /// </summary>
     /// <param name="myOption"></param>
     private static void HandleDeprecatedOptions(MyOption myOption)
     {
         if (myOption.AddDfnSubfix)
         {
-            LogWarn("--add-dfn-subfix 已被弃用, 建议使用 --file-pattern/-F 或 --multi-file-pattern/-M 来自定义输出文件名格式");
+            LogWarn("--add-dfn-subfix đã bị loại bỏ, khuyên dùng --file-pattern/-F hoặc --multi-file-pattern/-M để tùy chỉnh định dạng tên file");
             if (string.IsNullOrEmpty(myOption.FilePattern) && string.IsNullOrEmpty(myOption.MultiFilePattern))
             {
                 SinglePageDefaultSavePath += "[<dfn>]";
                 MultiPageDefaultSavePath += "[<dfn>]";
-                LogWarn($"已切换至 -F \"{SinglePageDefaultSavePath}\" -M \"{MultiPageDefaultSavePath}\"");
+                LogWarn($"Đã chuyển sang -F \"{SinglePageDefaultSavePath}\" -M \"{MultiPageDefaultSavePath}\"");
             }
         }
         if (myOption.Aria2cProxy != "")
         {
-            LogWarn("--aria2c-proxy 已被弃用, 请使用 --aria2c-args 来设置aria2c代理, 本次执行已添加该代理");
+            LogWarn("--aria2c-proxy đã bị loại bỏ, vui lòng dùng --aria2c-args để cài proxy aria2c, lần chạy này đã thêm proxy");
             myOption.Aria2cArgs += $" --all-proxy=\"{myOption.Aria2cProxy}\"";
         }
         if (myOption.OnlyHevc)
         {
-            LogWarn("--only-hevc/-hevc 已被弃用, 请使用 --encoding-priority 来设置编码优先级, 本次执行已将hevc设置为最高优先级");
+            LogWarn("--only-hevc/-hevc đã bị loại bỏ, vui lòng dùng --encoding-priority để cài ưu tiên mã hóa, lần chạy này hevc đã được đặt ưu tiên cao nhất");
             myOption.EncodingPriority = "hevc";
         }
         if (myOption.OnlyAvc)
         {
-            LogWarn("--only-avc/-avc 已被弃用, 请使用 --encoding-priority 来设置编码优先级, 本次执行已将avc设置为最高优先级");
+            LogWarn("--only-avc/-avc đã bị loại bỏ, vui lòng dùng --encoding-priority để cài ưu tiên mã hóa, lần chạy này avc đã được đặt ưu tiên cao nhất");
             myOption.EncodingPriority = "avc";
         }
         if (myOption.OnlyAv1)
         {
-            LogWarn("--only-av1/-av1 已被弃用, 请使用 --encoding-priority 来设置编码优先级, 本次执行已将av1设置为最高优先级");
+            LogWarn("--only-av1/-av1 đã bị loại bỏ, vui lòng dùng --encoding-priority để cài ưu tiên mã hóa, lần chạy này av1 đã được đặt ưu tiên cao nhất");
             myOption.EncodingPriority = "av1";
         }
         if (myOption.NoPaddingPageNum)
         {
-            LogWarn("--no-padding-page-num 已被弃用, 建议使用 --file-pattern/-F 或 --multi-file-pattern/-M 来自定义输出文件名格式");
+            LogWarn("--no-padding-page-num đã bị loại bỏ, khuyên dùng --file-pattern/-F hoặc --multi-file-pattern/-M để tùy chỉnh định dạng tên file");
             if (string.IsNullOrEmpty(myOption.FilePattern) && string.IsNullOrEmpty(myOption.MultiFilePattern))
             {
                 MultiPageDefaultSavePath = MultiPageDefaultSavePath.Replace("<pageNumberWithZero>", "<pageNumber>");
-                LogWarn($"已切换至 -M \"{MultiPageDefaultSavePath}\"");
+                LogWarn($"Đã chuyển sang -M \"{MultiPageDefaultSavePath}\"");
             }
         }
         if (myOption.BandwithAscending)
         {
-            LogWarn("--bandwith-ascending 已被弃用, 建议使用 --video-ascending 与 --audio-ascending 来指定视频或音频是否升序, 本次执行已将视频与音频均设为升序");
+            LogWarn("--bandwith-ascending đã bị loại bỏ, khuyên dùng --video-ascending và --audio-ascending để chỉ định thứ tự video hoặc audio, lần chạy này video và audio đều được đặt tăng dần");
             myOption.VideoAscending = true;
             myOption.AudioAscending = true;
         }
     }
 
     /// <summary>
-    /// 解析用户指定的编码优先级
+    /// Phân tích ưu tiên mã hóa do người dùng chỉ định
     /// </summary>
     /// <param name="myOption"></param>
     /// <returns></returns>
@@ -106,7 +106,7 @@ internal partial class Program
         var formats = myOption.DownloadDanmakuFormats.Replace("，", ",").ToLower().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (formats.Any(format => !BBDownDanmakuFormatInfo.AllFormatNames.Contains(format)))
         {
-            LogError($"包含不支持的下载弹幕格式：{myOption.DownloadDanmakuFormats}");
+            LogError($"Chứa định dạng tải danmaku không được hỗ trợ: {myOption.DownloadDanmakuFormats}");
             return BBDownDanmakuFormatInfo.DefaultFormats;
         }
         
@@ -114,7 +114,7 @@ internal partial class Program
     }
 
     /// <summary>
-    /// 解析用户输入的清晰度规格优先级
+    /// Phân tích ưu tiên thông số độ phân giải do người dùng nhập
     /// </summary>
     /// <param name="myOption"></param>
     /// <returns></returns>
@@ -136,7 +136,7 @@ internal partial class Program
     }
 
     /// <summary>
-    /// 寻找并设置所需的二进制文件
+    /// Tìm và thiết lập các file binary cần thiết
     /// </summary>
     /// <param name="myOption"></param>
     /// <exception cref="Exception"></exception>
@@ -156,7 +156,7 @@ internal partial class Program
         {
             BBDownAria2c.ARIA2C = myOption.Aria2cPath;
         }
-        //寻找ffmpeg或mp4box
+        //Tìm ffmpeg hoặc mp4box
         if (!myOption.SkipMux)
         {
             if (myOption.UseMP4box)
@@ -165,7 +165,7 @@ internal partial class Program
                 {
                     var binPath = FindExecutable("mp4box") ?? FindExecutable("MP4box");
                     if (string.IsNullOrEmpty(binPath))
-                        throw new Exception("找不到可执行的mp4box文件");
+                        throw new Exception("Không tìm thấy file mp4box có thể thực thi");
                     BBDownMuxer.MP4BOX = binPath;
                 }
             }
@@ -173,19 +173,19 @@ internal partial class Program
             {
                 var binPath = FindExecutable("ffmpeg");
                 if (string.IsNullOrEmpty(binPath))
-                    throw new Exception("找不到可执行的ffmpeg文件");
+                    throw new Exception("Không tìm thấy file ffmpeg có thể thực thi");
                 BBDownMuxer.FFMPEG = binPath;
             }
         }
 
-        //寻找aria2c
+        //Tìm aria2c
         if (myOption.UseAria2c)
         {
             if (string.IsNullOrEmpty(BBDownAria2c.ARIA2C) || !File.Exists(BBDownAria2c.ARIA2C))
             {
                 var binPath = FindExecutable("aria2c");
                 if (string.IsNullOrEmpty(binPath))
-                    throw new Exception("找不到可执行的aria2c文件");
+                    throw new Exception("Không tìm thấy file aria2c có thể thực thi");
                 BBDownAria2c.ARIA2C = binPath;
             }
 
@@ -193,17 +193,17 @@ internal partial class Program
     }
 
     /// <summary>
-    /// 处理有冲突的选项
+    /// Xử lý các tùy chọn xung đột
     /// </summary>
     /// <param name="myOption"></param>
     private static void HandleConflictingOptions(MyOption myOption)
     {
-        //手动选择时不能隐藏流
+        //Khi chọn thủ công không thể ẩn luồng
         if (myOption.Interactive)
         {
             myOption.HideStreams = false;
         }
-        //audioOnly和videoOnly同时开启则全部忽视
+        //Nếu audioOnly và videoOnly cùng bật thì bỏ qua cả hai
         if (myOption.AudioOnly && myOption.VideoOnly)
         {
             myOption.AudioOnly = false;
@@ -216,49 +216,49 @@ internal partial class Program
     }
 
     /// <summary>
-    /// 设置用户输入的自定义工作目录
+    /// Thiết lập thư mục làm việc tùy chỉnh do người dùng nhập
     /// </summary>
     /// <param name="myOption"></param>
     private static void ChangeWorkingDir(MyOption myOption)
     {
         if (!string.IsNullOrEmpty(myOption.WorkDir))
         {
-            //解释环境变量
+            //Giải thích biến môi trường
             myOption.WorkDir = Environment.ExpandEnvironmentVariables(myOption.WorkDir);
             var dir = Path.GetFullPath(myOption.WorkDir);
             if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
             }
-            //设置工作目录
+            //Thiết lập thư mục làm việc
             Environment.CurrentDirectory = dir;
-            LogDebug("切换工作目录至：{0}", dir);
+            LogDebug("Chuyển thư mục làm việc đến: {0}", dir);
         }
     }
 
     /// <summary>
-    /// 加载用户的认证信息（cookie或token）
+    /// Tải thông tin xác thực của người dùng (cookie hoặc token)
     /// </summary>
     /// <param name="myOption"></param>
     private static void LoadCredentials(MyOption myOption)
     {
         if (string.IsNullOrEmpty(Config.COOKIE) && File.Exists(Path.Combine(APP_DIR, "BBDown.data")))
         {
-            Log("加载本地cookie...");
-            LogDebug("文件路径：{0}", Path.Combine(APP_DIR, "BBDown.data"));
+            Log("Tải cookie cục bộ...");
+            LogDebug("Đường dẫn file: {0}", Path.Combine(APP_DIR, "BBDown.data"));
             Config.COOKIE = File.ReadAllText(Path.Combine(APP_DIR, "BBDown.data"));
         }
         if (string.IsNullOrEmpty(Config.TOKEN) && File.Exists(Path.Combine(APP_DIR, "BBDownTV.data")) && myOption.UseTvApi)
         {
-            Log("加载本地token...");
-            LogDebug("文件路径：{0}", Path.Combine(APP_DIR, "BBDownTV.data"));
+            Log("Tải token cục bộ...");
+            LogDebug("Đường dẫn file: {0}", Path.Combine(APP_DIR, "BBDownTV.data"));
             Config.TOKEN = File.ReadAllText(Path.Combine(APP_DIR, "BBDownTV.data"));
             Config.TOKEN = Config.TOKEN.Replace("access_token=", "");
         }
         if (string.IsNullOrEmpty(Config.TOKEN) && File.Exists(Path.Combine(APP_DIR, "BBDownApp.data")) && myOption.UseAppApi)
         {
-            Log("加载本地token...");
-            LogDebug("文件路径：{0}", Path.Combine(APP_DIR, "BBDownApp.data"));
+            Log("Tải token cục bộ...");
+            LogDebug("Đường dẫn file: {0}", Path.Combine(APP_DIR, "BBDownApp.data"));
             Config.TOKEN = File.ReadAllText(Path.Combine(APP_DIR, "BBDownApp.data"));
             Config.TOKEN = Config.TOKEN.Replace("access_token=", "");
         }
@@ -270,7 +270,7 @@ internal partial class Program
         lock (fileLock)
         {
             string filePath = Path.Combine(APP_DIR, "BBDown.archives");
-            LogDebug("文件路径：{0}", filePath);
+            LogDebug("Đường dẫn file: {0}", filePath);
             File.AppendAllText(filePath, $"{aid}|");
         }
     }
@@ -281,14 +281,14 @@ internal partial class Program
         {
             string filePath = Path.Combine(APP_DIR, "BBDown.archives");
             if (!File.Exists(filePath)) return false;
-            LogDebug("文件路径：{0}", filePath);
+            LogDebug("Đường dẫn file: {0}", filePath);
             var text = File.ReadAllText(filePath);
             return text.Split('|').Any(item => item == aid);
         }
     }
 
     /// <summary>
-    /// 获取选中的分P列表
+    /// Lấy danh sách phần đã chọn
     /// </summary>
     /// <param name="myOption"></param>
     /// <param name="vInfo"></param>
@@ -302,23 +302,23 @@ internal partial class Program
 
         if (string.IsNullOrEmpty(selectPage))
         {
-            //如果用户没有选择分P, 根据epid或query param来确定某一集
+            //Nếu người dùng không chọn phần, xác định tập dựa trên epid hoặc query param
             if (!string.IsNullOrEmpty(vInfo.Index))
             {
                 selectedPages = [vInfo.Index];
-                Log("程序已自动选择你输入的集数, 如果要下载其他集数请自行指定分P(如可使用-p ALL代表全部)");
+                Log("Chương trình đã tự động chọn tập bạn nhập, nếu muốn tải tập khác vui lòng chỉ định phần (có thể dùng -p ALL để tải tất cả)");
             }
             else if (!string.IsNullOrEmpty(GetQueryString("p", input)))
             {
                 selectedPages = [GetQueryString("p", input)];
-                Log("程序已自动选择你输入的集数, 如果要下载其他集数请自行指定分P(如可使用-p ALL代表全部)");
+                Log("Chương trình đã tự động chọn tập bạn nhập, nếu muốn tải tập khác vui lòng chỉ định phần (có thể dùng -p ALL để tải tất cả)");
             }
         }
         else if (selectPage != "ALL")
         {
             selectedPages = new List<string>();
 
-            //选择最新分P
+            //Chọn phần mới nhất
             string lastPage = pagesInfo.Count.ToString();
             foreach (string key in new[] { "LAST", "NEW", "LATEST" })
             {
@@ -345,14 +345,14 @@ internal partial class Program
                     }
                 }
             }
-            catch { LogError("解析分P参数时失败了~"); selectedPages = null; };
+            catch { LogError("Phân tích tham số phần thất bại~"); selectedPages = null; };
         }
 
         return selectedPages;
     }
 
     /// <summary>
-    /// 处理CDN域名
+    /// Xử lý tên miền CDN
     /// </summary>
     /// <param name="myOption"></param>
     /// <param name="video"></param>
@@ -361,18 +361,18 @@ internal partial class Program
     {
         if (myOption.UposHost == "")
         {
-            //处理PCDN
+            //Xử lý PCDN
             if (!myOption.AllowPcdn)
             {
                 var pcdnReg = PcdnRegex();
                 if (selectedVideo != null && pcdnReg.IsMatch(selectedVideo.baseUrl))
                 {
-                    LogWarn($"检测到视频流为PCDN, 尝试强制替换为{BACKUP_HOST}……");
+                    LogWarn($"Phát hiện luồng video là PCDN, thử thay thế bằng {BACKUP_HOST}…");
                     selectedVideo.baseUrl = pcdnReg.Replace(selectedVideo.baseUrl, $"://{BACKUP_HOST}/");
                 }
                 if (selectedAudio != null && pcdnReg.IsMatch(selectedAudio.baseUrl))
                 {
-                    LogWarn($"检测到音频流为PCDN, 尝试强制替换为{BACKUP_HOST}……");
+                    LogWarn($"Phát hiện luồng audio là PCDN, thử thay thế bằng {BACKUP_HOST}…");
                     selectedAudio.baseUrl = pcdnReg.Replace(selectedAudio.baseUrl, $"://{BACKUP_HOST}/");
                 }
             }
@@ -380,12 +380,12 @@ internal partial class Program
             var akamReg = AkamRegex();
             if (selectedVideo != null && Config.AREA != "" && selectedVideo.baseUrl.Contains("akamaized.net"))
             {
-                LogWarn($"检测到视频流为外国源, 尝试强制替换为{BACKUP_HOST}……");
+                LogWarn($"Phát hiện luồng video là nguồn nước ngoài, thử thay thế bắng {BACKUP_HOST}…");
                 selectedVideo.baseUrl = akamReg.Replace(selectedVideo.baseUrl, $"://{BACKUP_HOST}/");
             }
             if (selectedAudio != null && Config.AREA != "" && selectedAudio.baseUrl.Contains("akamaized.net"))
             {
-                LogWarn($"检测到音频流为外国源, 尝试强制替换为{BACKUP_HOST}……");
+                LogWarn($"Phát hiện luồng audio là nguồn nước ngoài, thử thay thế bắng {BACKUP_HOST}…");
                 selectedAudio.baseUrl = akamReg.Replace(selectedAudio.baseUrl, $"://{BACKUP_HOST}/");
             }
         }
@@ -393,19 +393,19 @@ internal partial class Program
         {
             if (selectedVideo != null)
             {
-                LogWarn($"尝试将视频流强制替换为{myOption.UposHost}……");
+                LogWarn($"Thử thay thế luồng video bắng {myOption.UposHost}…");
                 selectedVideo.baseUrl = UposRegex().Replace(selectedVideo.baseUrl, $"://{myOption.UposHost}/");
             }
             if (selectedAudio != null)
             {
-                LogWarn($"尝试将音频流强制替换为{myOption.UposHost}……");
+                LogWarn($"Thử thay thế luồng audio bắng {myOption.UposHost}…");
                 selectedAudio.baseUrl = UposRegex().Replace(selectedAudio.baseUrl, $"://{myOption.UposHost}/");
             }
         }
     }
 
     /// <summary>
-    /// 打印解析到的各个轨道信息
+    /// In thông tin các track đã phân tích
     /// </summary>
     /// <param name="parsedResult"></param>
     /// <param name="pageDur"></param>
@@ -413,14 +413,14 @@ internal partial class Program
     {
         if (parsedResult.BackgroundAudioTracks.Any() && parsedResult.RoleAudioList.Any())
         {
-            Log($"共计{parsedResult.BackgroundAudioTracks.Count}条背景音频流.");
+            Log($"Tổng cộng {parsedResult.BackgroundAudioTracks.Count} luồng audio nền.");
             int index = 0;
             foreach (var a in parsedResult.BackgroundAudioTracks)
             {
                 int pDur = pageDur == 0 ? a.dur : pageDur;
                 LogColor($"{index++}. [{a.codecs}] [{a.bandwith} kbps] [~{FormatFileSize(pDur * a.bandwith * 1024 / 8)}]", false);
             }
-            Log($"共计{parsedResult.RoleAudioList.Count}条配音, 每条包含{parsedResult.RoleAudioList[0].audio.Count}条配音流.");
+            Log($"Tổng cộng {parsedResult.RoleAudioList.Count} lồng tiếng, mỗi lồng tiếng chứa {parsedResult.RoleAudioList[0].audio.Count} luồng audio.");
             index = 0;
             foreach (var a in parsedResult.RoleAudioList[0].audio)
             {
@@ -428,10 +428,10 @@ internal partial class Program
                 LogColor($"{index++}. [{a.codecs}] [{a.bandwith} kbps] [~{FormatFileSize(pDur * a.bandwith * 1024 / 8)}]", false);
             }
         }
-        //展示所有的音视频流信息
+        //Hiển thị thông tin tất cả luồng video và audio
         if (parsedResult.VideoTracks.Any())
         {
-            Log($"共计{parsedResult.VideoTracks.Count}条视频流.");
+            Log($"Tổng cộng {parsedResult.VideoTracks.Count} luồng video.");
             int index = 0;
             foreach (var v in parsedResult.VideoTracks)
             {
@@ -443,7 +443,7 @@ internal partial class Program
         }
         if (parsedResult.AudioTracks.Any())
         {
-            Log($"共计{parsedResult.AudioTracks.Count}条音频流.");
+            Log($"Tổng cộng {parsedResult.AudioTracks.Count} luồng audio.");
             int index = 0;
             foreach (var a in parsedResult.AudioTracks)
             {
@@ -460,17 +460,17 @@ internal partial class Program
         {
             int pDur = pageDur == 0 ? selectedVideo.dur : pageDur;
             var size = selectedVideo.size > 0 ? selectedVideo.size : pDur * selectedVideo.bandwith * 1024 / 8;
-            LogColor($"[视频] [{selectedVideo.dfn}] [{selectedVideo.res}] [{selectedVideo.codecs}] [{selectedVideo.fps}] [{selectedVideo.bandwith} kbps] [~{FormatFileSize(size)}]".Replace("[] ", ""), false);
+            LogColor($"[Video] [{selectedVideo.dfn}] [{selectedVideo.res}] [{selectedVideo.codecs}] [{selectedVideo.fps}] [{selectedVideo.bandwith} kbps] [~{FormatFileSize(size)}]".Replace("[] ", ""), false);
         }
         if (selectedAudio != null)
         {
             int pDur = pageDur == 0 ? selectedAudio.dur : pageDur;
-            LogColor($"[音频] [{selectedAudio.codecs}] [{selectedAudio.bandwith} kbps] [~{FormatFileSize(pDur * selectedAudio.bandwith * 1024 / 8)}]", false);
+            LogColor($"[Audio] [{selectedAudio.codecs}] [{selectedAudio.bandwith} kbps] [~{FormatFileSize(pDur * selectedAudio.bandwith * 1024 / 8)}]", false);
         }
     }
 
     /// <summary>
-    /// 引导用户进行手动选择轨道
+    /// Hướng dẫn người dùng chọn track thủ công
     /// </summary>
     /// <param name="parsedResult"></param>
     /// <param name="vIndex"></param>
@@ -479,7 +479,7 @@ internal partial class Program
     {
         if (parsedResult.VideoTracks.Any())
         {
-            Log("请选择一条视频流(输入序号): ", false);
+            Log("Vui lòng chọn một luồng video (nhập số thứ tự): ", false);
             Console.ForegroundColor = ConsoleColor.Cyan;
             vIndex = Convert.ToInt32(Console.ReadLine());
             if (vIndex > parsedResult.VideoTracks.Count || vIndex < 0) vIndex = 0;
@@ -487,7 +487,7 @@ internal partial class Program
         }
         if (parsedResult.AudioTracks.Any())
         {
-            Log("请选择一条音频流(输入序号): ", false);
+            Log("Vui lòng chọn một luồng audio (nhập số thứ tự): ", false);
             Console.ForegroundColor = ConsoleColor.Cyan;
             aIndex = Convert.ToInt32(Console.ReadLine());
             if (aIndex > parsedResult.AudioTracks.Count || aIndex < 0) aIndex = 0;
@@ -496,7 +496,7 @@ internal partial class Program
     }
 
     /// <summary>
-    /// 下载轨道
+    /// Tải track
     /// </summary>
     /// <returns></returns>
     private static async Task DownloadTrackAsync(string url, string destPath, DownloadConfig downloadConfig, bool video)
@@ -504,16 +504,16 @@ internal partial class Program
         if (downloadConfig.MultiThread && !url.Contains("-cmcc-"))
         {
             await MultiThreadDownloadFileAsync(url, destPath, downloadConfig);
-            Log($"合并{(video ? "视频" : "音频")}分片...");
+            Log($"Ghép {(video ? "video" : "audio")} phân đoạn...");
             CombineMultipleFilesIntoSingleFile(GetFiles(Path.GetDirectoryName(destPath)!, $".{(video ? "v" : "a")}clip"), destPath);
-            Log("清理分片...");
+            Log("Dọn phân đoạn...");
             foreach (var file in new DirectoryInfo(Path.GetDirectoryName(destPath)!).EnumerateFiles("*.?clip")) file.Delete();
         }
         else
         {
             if (downloadConfig.MultiThread && url.Contains("-cmcc-"))
             {
-                LogWarn("检测到cmcc域名cdn, 已经禁用多线程");
+                LogWarn("Phát hiện tên miền CDN cmcc, đã tắt đa luồng");
                 downloadConfig.ForceHttp = false;
             }
             await DownloadFileAsync(url, destPath, downloadConfig);
