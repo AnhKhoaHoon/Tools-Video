@@ -1,0 +1,1204 @@
+<Window x:Class="BBDown.GUI.MainWindowPro"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Video Studio Pro - Tải • Edit • Review • AI" 
+        Height="800" Width="1200"
+        MinHeight="700" MinWidth="1000"
+        WindowStartupLocation="CenterScreen"
+        Background="#0D0D15">
+
+    <Window.Resources>
+        <!-- Màu sắc chính -->
+        <Color x:Key="PrimaryColor">#FB7299</Color>
+        <Color x:Key="SecondaryColor">#00D4AA</Color>
+        <Color x:Key="AccentBlue">#00A8FF</Color>
+        <Color x:Key="AccentPurple">#A855F7</Color>
+        <Color x:Key="AccentOrange">#FF6B35</Color>
+        
+        <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}"/>
+        <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource SecondaryColor}"/>
+        <SolidColorBrush x:Key="AccentBlueBrush" Color="{StaticResource AccentBlue}"/>
+        <SolidColorBrush x:Key="AccentPurpleBrush" Color="{StaticResource AccentPurple}"/>
+        <SolidColorBrush x:Key="AccentOrangeBrush" Color="{StaticResource AccentOrange}"/>
+        
+        <SolidColorBrush x:Key="BackgroundDark" Color="#0D0D15"/>
+        <SolidColorBrush x:Key="BackgroundCard" Color="#1A1A2E"/>
+        <SolidColorBrush x:Key="BackgroundHover" Color="#252542"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#8B8BA7"/>
+        <SolidColorBrush x:Key="BorderColor" Color="#2D2D44"/>
+        
+        <!-- Style cho Tab -->
+        <Style x:Key="ModernTabItem" TargetType="TabItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Border" Padding="20,12" Margin="2,0" CornerRadius="8,8,0,0"
+                                Background="Transparent" Cursor="Hand">
+                            <ContentPresenter x:Name="ContentSite" ContentSource="Header"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundCard}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        
+        <!-- Style cho Button chính -->
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FB7299" Offset="0"/>
+                        <GradientStop Color="#FF8FAB" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="24,12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" 
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- Style cho Secondary Button -->
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#20FB7299"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- Style cho TextBox -->
+        <Style x:Key="ModernTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="#12121A"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- Style cho ComboBox -->
+        <Style x:Key="ModernComboBox" TargetType="ComboBox">
+            <Setter Property="Background" Value="#12121A"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleButton" Focusable="false" 
+                                         IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                         ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#12121A" BorderBrush="{StaticResource BorderColor}" 
+                                                BorderThickness="1" CornerRadius="6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition/>
+                                                    <ColumnDefinition Width="30"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ContentPresenter Grid.Column="0"/>
+                                                <Path Grid.Column="1" Data="M0,0 L4,4 L8,0" Stroke="White" 
+                                                      StrokeThickness="1.5" HorizontalAlignment="Center" 
+                                                      VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                            Content="{TemplateBinding SelectionBoxItem}"
+                                            ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                            Margin="12,10,30,10" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Grid x:Name="DropDown" SnapsToDevicePixels="True" 
+                                      MinWidth="{TemplateBinding ActualWidth}" MaxHeight="300">
+                                    <Border x:Name="DropDownBorder" Background="#1A1A2E" 
+                                            BorderBrush="{StaticResource BorderColor}" BorderThickness="1"
+                                            CornerRadius="6" Margin="0,2,0,0"/>
+                                    <ScrollViewer Margin="4,6,4,6" SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="Bd" Background="{TemplateBinding Background}" 
+                                            Padding="{TemplateBinding Padding}" CornerRadius="4">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#2D2D44"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- Style cho CheckBox -->
+        <Style x:Key="ModernCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="checkBorder" Width="20" Height="20" 
+                                    Background="#12121A" BorderBrush="{StaticResource BorderColor}" 
+                                    BorderThickness="1" CornerRadius="4">
+                                <Path x:Name="checkMark" Data="M2,5 L5,8 L10,2" 
+                                      Stroke="{StaticResource PrimaryBrush}" StrokeThickness="2"
+                                      Visibility="Collapsed" Margin="3"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="checkMark" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="checkBorder" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <!-- Style cho Card -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource BackgroundCard}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+        
+        <!-- Style cho ListBox (Queue) -->
+        <Style x:Key="QueueListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- HEADER -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <Border Grid.Row="0" Background="#12121A" Padding="20,15">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <!-- Logo -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <TextBlock Text="🎬" FontSize="28" VerticalAlignment="Center"/>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="Video Studio Pro" FontSize="18" FontWeight="Bold" Foreground="White"/>
+                        <TextBlock Text="Tải • Edit • Review • AI" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    </StackPanel>
+                </StackPanel>
+                
+                <!-- Platform Icons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,0">
+                    <Border Background="#FF0000" CornerRadius="4" Padding="8,4" Margin="4,0">
+                        <TextBlock Text="▶ YouTube" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Background="#00F2EA" CornerRadius="4" Padding="8,4" Margin="4,0">
+                        <TextBlock Text="♪ TikTok" Foreground="Black" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Background="{StaticResource PrimaryBrush}" CornerRadius="4" Padding="8,4" Margin="4,0">
+                        <TextBlock Text="📺 Bilibili" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border Background="#1877F2" CornerRadius="4" Padding="8,4" Margin="4,0">
+                        <TextBlock Text="f Facebook" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+                
+                <!-- Settings -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Content="⚙️ Cài đặt" Style="{StaticResource SecondaryButton}" Click="OpenSettings_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- MAIN CONTENT - TABS -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="20,10">
+            
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB 1: DOWNLOAD -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="📥 Tải Video" Style="{StaticResource ModernTabItem}">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="350"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- Left: Download Form -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,15,0">
+                        <StackPanel>
+                            <TextBlock Text="🔗 URL Video" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="UrlTextBox" Grid.Column="0" Style="{StaticResource ModernTextBox}"
+                                        Text="" ToolTip="Dán link YouTube, TikTok, Bilibili, Facebook..."/>
+                                <Button Grid.Column="1" Content="📋" Style="{StaticResource SecondaryButton}" 
+                                        Margin="8,0,0,0" Click="PasteUrl_Click" ToolTip="Dán từ clipboard"/>
+                            </Grid>
+                            
+                            <!-- Platform Detected -->
+                            <Border x:Name="PlatformBadge" Background="#20FB7299" CornerRadius="6" 
+                                    Padding="12,8" Margin="0,15,0,0" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="PlatformIcon" Text="📺" FontSize="16"/>
+                                    <TextBlock x:Name="PlatformName" Text="Bilibili" Foreground="White" 
+                                              FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- Download Options -->
+                            <TextBlock Text="📊 Tùy chọn tải" Foreground="{StaticResource TextSecondary}" 
+                                      FontSize="12" Margin="0,20,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                
+                                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,8,10">
+                                    <TextBlock Text="Nền tảng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="PlatformCombo" Style="{StaticResource ModernComboBox}" SelectionChanged="PlatformCombo_SelectionChanged">
+                                        <ComboBoxItem Content="🌐 Tự động phát hiện" IsSelected="True"/>
+                                        <ComboBoxItem Content="▶️ YouTube"/>
+                                        <ComboBoxItem Content="♪ TikTok"/>
+                                        <ComboBoxItem Content="📺 Bilibili"/>
+                                        <ComboBoxItem Content="📘 Facebook"/>
+                                        <ComboBoxItem Content="📷 Instagram"/>
+                                        <ComboBoxItem Content="🐦 Twitter/X"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="1" Grid.Row="0" Margin="8,0,8,10">
+                                    <TextBlock Text="Chất lượng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="QualityCombo" Style="{StaticResource ModernComboBox}">
+                                        <ComboBoxItem Content="🎬 Tốt nhất" IsSelected="True"/>
+                                        <ComboBoxItem Content="📺 1080p Full HD"/>
+                                        <ComboBoxItem Content="📱 720p HD"/>
+                                        <ComboBoxItem Content="💾 480p SD"/>
+                                        <ComboBoxItem Content="🎵 Chỉ Audio (MP3)"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="2" Grid.Row="0" Margin="8,0,0,10">
+                                    <TextBlock Text="Thư mục lưu" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                    <Grid>
+                                        <TextBox x:Name="OutputPathTextBox" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                                        <Button Content="📁" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                               Style="{StaticResource SecondaryButton}" Padding="8,5" Click="BrowseOutput_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="1" Orientation="Horizontal">
+                                    <CheckBox Content="Tải phụ đề" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,0" x:Name="DownloadSubsCheck"/>
+                                    <CheckBox Content="Tải thumbnail" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,0" x:Name="DownloadThumbCheck"/>
+                                </StackPanel>
+                            </Grid>
+                            
+                            <!-- Batch Input -->
+                            <Expander Header="📦 Tải hàng loạt (Batch)" Foreground="{StaticResource TextSecondary}" Margin="0,15,0,0">
+                                <StackPanel Margin="0,10,0,0">
+                                    <TextBox x:Name="BatchUrlsTextBox" Style="{StaticResource ModernTextBox}" 
+                                            Height="100" AcceptsReturn="True" TextWrapping="Wrap"
+                                            VerticalScrollBarVisibility="Auto"/>
+                                    <TextBlock Text="Mỗi URL một dòng" Foreground="{StaticResource TextSecondary}" 
+                                              FontSize="11" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Expander>
+                            
+                            <!-- Action Buttons -->
+                            <Grid Margin="0,25,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="⬇️ TẢI NGAY" Style="{StaticResource PrimaryButton}" 
+                                       FontSize="15" Click="Download_Click"/>
+                                <Button Grid.Column="1" Content="📦 Thêm vào Queue" Style="{StaticResource SecondaryButton}" 
+                                       Margin="10,0,0,0" Click="AddToQueue_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- Right: Download Queue -->
+                    <Border Grid.Column="1" Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="📋 Hàng đợi tải" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                <Border Background="{StaticResource PrimaryBrush}" CornerRadius="10" Padding="8,2" Margin="10,0,0,0">
+                                    <TextBlock x:Name="QueueCountText" Text="0" Foreground="White" FontSize="11" FontWeight="Bold"/>
+                                </Border>
+                            </StackPanel>
+                            
+                            <ListBox x:Name="DownloadQueueList" Grid.Row="1" Style="{StaticResource QueueListBox}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#12121A" CornerRadius="8" Padding="12" Margin="0,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBlock Text="{Binding Platform}" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                                        <TextBlock Text=" • " Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource SecondaryBrush}" FontSize="11"/>
+                                                    </StackPanel>
+                                                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" 
+                                                                Margin="0,6,0,0" Background="#2D2D44" Foreground="{StaticResource PrimaryBrush}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="✕" Style="{StaticResource SecondaryButton}" 
+                                                       Padding="6,4" VerticalAlignment="Top"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            
+                            <Grid Grid.Row="2" Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="▶ Bắt đầu tất cả" Style="{StaticResource PrimaryButton}" Padding="12,8" Click="StartAllQueue_Click"/>
+                                <Button Grid.Column="1" Content="⏸" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="8,0,0,0" Click="PauseQueue_Click" ToolTip="Tạm dừng"/>
+                                <Button Grid.Column="2" Content="🗑" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="8,0,0,0" Click="ClearQueue_Click" ToolTip="Xóa tất cả" Foreground="#F44336"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+            
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB 2: VIDEO EDITOR -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="✂️ Chỉnh sửa Video" Style="{StaticResource ModernTabItem}">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="280"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- Left: Tools Panel -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,15,0">
+                        <StackPanel>
+                            <TextBlock Text="🛠 Công cụ" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
+                            
+                            <Button Content="📂 Mở video" Style="{StaticResource SecondaryButton}" Margin="0,0,0,8" Click="OpenVideoEditor_Click"/>
+                            
+                            <TextBlock Text="Chỉnh sửa cơ bản" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,8"/>
+                            <Button Content="✂️ Cắt video" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="TrimVideo_Click"/>
+                            <Button Content="🔗 Ghép video" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="MergeVideos_Click"/>
+                            <Button Content="⏩ Thay đổi tốc độ" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="ChangeSpeed_Click"/>
+                            <Button Content="📐 Resize" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="ResizeVideo_Click"/>
+                            
+                            <TextBlock Text="Text &amp; Overlay" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,8"/>
+                            <Button Content="📝 Thêm text" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="AddText_Click"/>
+                            <Button Content="🏷️ Thêm watermark" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="AddWatermark_Click"/>
+                            <Button Content="💬 Burn phụ đề" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="BurnSubtitles_Click"/>
+                            
+                            <TextBlock Text="Audio" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,8"/>
+                            <Button Content="🎵 Thêm nhạc nền" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="AddMusic_Click"/>
+                            <Button Content="🔊 Trích xuất audio" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="ExtractAudio_Click"/>
+                            <Button Content="🎙️ Thay voice" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" Click="ReplaceVoice_Click"/>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- Center: Preview -->
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,15,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            
+                            <!-- Video Preview Placeholder -->
+                            <Border Grid.Row="0" Background="#0A0A10" CornerRadius="8">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="🎬" FontSize="48" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Kéo thả video vào đây" Foreground="{StaticResource TextSecondary}" 
+                                              FontSize="14" Margin="0,10,0,0"/>
+                                    <TextBlock Text="hoặc click 'Mở video'" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                            
+                            <!-- Timeline Placeholder -->
+                            <Border Grid.Row="1" Background="#12121A" CornerRadius="8" Padding="15" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                            <Button Content="⏮" Style="{StaticResource SecondaryButton}" Padding="10,6"/>
+                                            <Button Content="▶" Style="{StaticResource PrimaryButton}" Padding="12,6" Margin="8,0"/>
+                                            <Button Content="⏭" Style="{StaticResource SecondaryButton}" Padding="10,6"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="00:00:00 / 00:00:00" Foreground="{StaticResource TextSecondary}" 
+                                                  VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Slider Margin="0,10,0,0" Background="{StaticResource BorderColor}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    
+                    <!-- Right: Effects & Export -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="🎨 Hiệu ứng" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
+                            
+                            <WrapPanel>
+                                <Button Content="B/W" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Grayscale" Click="ApplyFilter_Click"/>
+                                <Button Content="Sepia" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Sepia" Click="ApplyFilter_Click"/>
+                                <Button Content="Vintage" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Vintage" Click="ApplyFilter_Click"/>
+                                <Button Content="Dramatic" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Dramatic" Click="ApplyFilter_Click"/>
+                                <Button Content="Warm" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Warm" Click="ApplyFilter_Click"/>
+                                <Button Content="Cool" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Cool" Click="ApplyFilter_Click"/>
+                            </WrapPanel>
+                            
+                            <TextBlock Text="📤 Xuất video" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,25,0,15"/>
+                            
+                            <TextBlock Text="Preset" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="ExportPresetCombo" Style="{StaticResource ModernComboBox}" Margin="0,0,0,10">
+                                <ComboBoxItem Content="📺 YouTube 1080p" IsSelected="True"/>
+                                <ComboBoxItem Content="📺 YouTube 4K"/>
+                                <ComboBoxItem Content="📱 TikTok (9:16)"/>
+                                <ComboBoxItem Content="📷 Instagram (1:1)"/>
+                                <ComboBoxItem Content="📘 Facebook"/>
+                                <ComboBoxItem Content="⚡ Preview nhanh"/>
+                            </ComboBox>
+                            
+                            <Button Content="💾 XUẤT VIDEO" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Click="ExportVideo_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB 3: AUTO REVIEW -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="🎬 Auto Review" Style="{StaticResource ModernTabItem}">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="400"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- Left: Settings -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,15,0">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="🎬 Tự động tạo video Review phim" FontSize="16" FontWeight="Bold" Foreground="White"/>
+                                <TextBlock Text="Tìm highlight → Cắt ghép → Tạo voice → Thêm sub → Xuất video" 
+                                          Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,4,0,20"/>
+                                
+                                <!-- Input Video -->
+                                <TextBlock Text="📁 Video nguồn" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <TextBox x:Name="ReviewInputPath" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                                    <Button Content="📂 Chọn" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                           Style="{StaticResource SecondaryButton}" Padding="12,5" Click="SelectReviewInput_Click"/>
+                                </Grid>
+                                
+                                <!-- Highlight Detection -->
+                                <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,20,0,0">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="🔍" FontSize="16"/>
+                                            <TextBlock Text="Tìm Highlight" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Tự động tìm các cảnh hay, kịch tính trong video" 
+                                                  Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,4,0,10"/>
+                                        
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="Số highlight tối đa" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                                <ComboBox Style="{StaticResource ModernComboBox}" Margin="0,4,0,0" x:Name="MaxHighlightsCombo">
+                                                    <ComboBoxItem Content="5 cảnh"/>
+                                                    <ComboBoxItem Content="10 cảnh" IsSelected="True"/>
+                                                    <ComboBoxItem Content="15 cảnh"/>
+                                                    <ComboBoxItem Content="20 cảnh"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                                <TextBlock Text="Độ dài mỗi cảnh" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                                <ComboBox Style="{StaticResource ModernComboBox}" Margin="0,4,0,0" x:Name="HighlightDurationCombo">
+                                                    <ComboBoxItem Content="3-15 giây"/>
+                                                    <ComboBoxItem Content="5-30 giây" IsSelected="True"/>
+                                                    <ComboBoxItem Content="10-60 giây"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Voice Generation -->
+                                <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,15,0,0">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox x:Name="GenerateVoiceCheck" Style="{StaticResource ModernCheckBox}"/>
+                                            <TextBlock Text="🎙️" FontSize="16" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Tạo Voice Review" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Tự động tạo giọng đọc từ script" 
+                                                  Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="28,4,0,10"/>
+                                        
+                                        <StackPanel x:Name="VoiceOptionsPanel" Margin="28,0,0,0">
+                                            <TextBlock Text="Giọng đọc" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                            <ComboBox Style="{StaticResource ModernComboBox}" Margin="0,4,0,0" x:Name="VoiceSelectCombo">
+                                                <ComboBoxItem Content="🇻🇳 Hoài My (Nữ - VN)" IsSelected="True"/>
+                                                <ComboBoxItem Content="🇻🇳 Nam Minh (Nam - VN)"/>
+                                                <ComboBoxItem Content="🇺🇸 Jenny (Female - US)"/>
+                                                <ComboBoxItem Content="🇺🇸 Guy (Male - US)"/>
+                                                <ComboBoxItem Content="🇨🇳 Xiaoxiao (Female - CN)"/>
+                                                <ComboBoxItem Content="🇯🇵 Nanami (Female - JP)"/>
+                                            </ComboBox>
+                                            
+                                            <TextBlock Text="Tốc độ nói" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,10,0,0"/>
+                                            <Slider x:Name="VoiceSpeedSlider" Minimum="-50" Maximum="50" Value="0" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Subtitles -->
+                                <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,15,0,0">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox x:Name="AddSubtitlesCheck" Style="{StaticResource ModernCheckBox}" IsChecked="True"/>
+                                            <TextBlock Text="💬" FontSize="16" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Tự động tạo phụ đề" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Dùng AI Whisper nhận dạng và burn sub" 
+                                                  Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="28,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Watermark -->
+                                <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,15,0,0">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox x:Name="AddWatermarkCheck" Style="{StaticResource ModernCheckBox}"/>
+                                            <TextBlock Text="🏷️" FontSize="16" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Thêm Logo/Watermark" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <Grid Margin="28,8,0,0" x:Name="WatermarkPathPanel">
+                                            <TextBox x:Name="WatermarkPathBox" Style="{StaticResource ModernTextBox}" IsReadOnly="True" ToolTip="Chọn file logo..."/>
+                                            <Button Content="📂" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                                   Style="{StaticResource SecondaryButton}" Padding="8,5" Click="SelectWatermark_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Start Button -->
+                                <Button Content="🚀 BẮT ĐẦU TẠO VIDEO REVIEW" Style="{StaticResource PrimaryButton}" 
+                                       FontSize="15" Margin="0,25,0,0" Click="StartAutoReview_Click"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                    
+                    <!-- Right: Progress & Log -->
+                    <Border Grid.Column="1" Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <!-- Progress -->
+                            <StackPanel Grid.Row="0">
+                                <TextBlock Text="📊 Tiến trình" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
+                                
+                                <Border Background="#12121A" CornerRadius="8" Padding="15">
+                                    <StackPanel>
+                                        <TextBlock x:Name="ReviewProgressText" Text="Sẵn sàng" Foreground="White" FontWeight="SemiBold"/>
+                                        <ProgressBar x:Name="ReviewProgressBar" Value="0" Maximum="100" Height="8" 
+                                                    Margin="0,10,0,0" Background="#2D2D44" Foreground="{StaticResource PrimaryBrush}"/>
+                                        <TextBlock x:Name="ReviewStageText" Text="" Foreground="{StaticResource TextSecondary}" 
+                                                  FontSize="11" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                
+                                <!-- Steps -->
+                                <StackPanel Margin="0,15,0,0">
+                                    <TextBlock Text="Các bước xử lý:" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="Step1" Text="⬜ 1. Phân tích video" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    <TextBlock x:Name="Step2" Text="⬜ 2. Cắt ghép highlight" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    <TextBlock x:Name="Step3" Text="⬜ 3. Nhận dạng giọng nói" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    <TextBlock x:Name="Step4" Text="⬜ 4. Tạo voice review" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    <TextBlock x:Name="Step5" Text="⬜ 5. Thêm phụ đề" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    <TextBlock x:Name="Step6" Text="⬜ 6. Xuất video final" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <!-- Log -->
+                            <Border Grid.Row="1" Background="#0A0A10" CornerRadius="8" Padding="10" Margin="0,15,0,0">
+                                <ScrollViewer x:Name="ReviewLogScroller" VerticalScrollBarVisibility="Auto">
+                                    <TextBlock x:Name="ReviewLogText" Text="[Log] Sẵn sàng tạo video review..." 
+                                              Foreground="{StaticResource TextSecondary}" FontSize="11" 
+                                              FontFamily="Consolas" TextWrapping="Wrap"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+            
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB 4: AI TOOLS -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="🤖 AI Tools" Style="{StaticResource ModernTabItem}">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- AI Voice (TTS) -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="🎙️" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Text to Speech" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="Tạo voice từ text" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <TextBlock Text="Nhập văn bản" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TTSInputText" Style="{StaticResource ModernTextBox}" Height="120" 
+                                    AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                    Text="Xin chào! Đây là video review phim mới nhất của chúng tôi."/>
+                            
+                            <TextBlock Text="Giọng đọc" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                            <ComboBox x:Name="TTSVoiceCombo" Style="{StaticResource ModernComboBox}">
+                                <ComboBoxItem Content="🇻🇳 Hoài My (Nữ)" IsSelected="True"/>
+                                <ComboBoxItem Content="🇻🇳 Nam Minh (Nam)"/>
+                                <ComboBoxItem Content="🇺🇸 Jenny (Female)"/>
+                                <ComboBoxItem Content="🇯🇵 Nanami (女)"/>
+                            </ComboBox>
+                            
+                            <Button Content="🔊 TẠO VOICE" Style="{StaticResource PrimaryButton}" Margin="0,15,0,0" Click="GenerateTTS_Click"/>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- AI Transcribe (STT) -->
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Margin="5,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="📝" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Speech to Text" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="Nhận dạng giọng nói" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <TextBlock Text="File audio/video" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <Grid>
+                                <TextBox x:Name="STTInputPath" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                                <Button Content="📂" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                       Style="{StaticResource SecondaryButton}" Padding="8,5" Click="SelectSTTInput_Click"/>
+                            </Grid>
+                            
+                            <TextBlock Text="Model Whisper" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                            <ComboBox x:Name="WhisperModelCombo" Style="{StaticResource ModernComboBox}">
+                                <ComboBoxItem Content="tiny (Nhanh, kém chính xác)"/>
+                                <ComboBoxItem Content="base (Cân bằng)" IsSelected="True"/>
+                                <ComboBoxItem Content="small (Tốt)"/>
+                                <ComboBoxItem Content="medium (Rất tốt)"/>
+                                <ComboBoxItem Content="large (Tốt nhất, chậm)"/>
+                            </ComboBox>
+                            
+                            <CheckBox x:Name="ExportSrtCheck" Content="Xuất file .SRT" Style="{StaticResource ModernCheckBox}" 
+                                     IsChecked="True" Margin="0,15,0,0"/>
+                            
+                            <Button Content="📝 NHẬN DẠNG" Style="{StaticResource PrimaryButton}" Margin="0,15,0,0" Click="TranscribeAudio_Click"/>
+                            
+                            <TextBox x:Name="STTResultText" Style="{StaticResource ModernTextBox}" Height="80" 
+                                    Margin="0,15,0,0" IsReadOnly="True" TextWrapping="Wrap" 
+                                    VerticalScrollBarVisibility="Auto" Text="Kết quả sẽ hiển thị ở đây..."/>
+                        </StackPanel>
+                    </Border>
+                    
+                    <!-- AI Scene Detection -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="🎬" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Scene Detection" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="Phát hiện cảnh &amp; highlight" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <TextBlock Text="File video" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <Grid>
+                                <TextBox x:Name="SceneInputPath" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                                <Button Content="📂" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                       Style="{StaticResource SecondaryButton}" Padding="8,5" Click="SelectSceneInput_Click"/>
+                            </Grid>
+                            
+                            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
+                                <Button Content="🔍 Phát hiện cảnh" Style="{StaticResource SecondaryButton}" Click="DetectScenes_Click"/>
+                                <Button Content="⭐ Tìm highlight" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Click="FindHighlights_Click"/>
+                            </StackPanel>
+                            
+                            <TextBlock Text="Kết quả" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                            <ListBox x:Name="SceneResultList" Height="180" Background="#12121A" BorderThickness="0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#1A1A2E" CornerRadius="4" Padding="8" Margin="2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Index}" Foreground="{StaticResource PrimaryBrush}" FontWeight="Bold" Width="25"/>
+                                                <TextBlock Text="{Binding TimeRange}" Foreground="White"/>
+                                                <TextBlock Text="{Binding Duration}" Foreground="{StaticResource TextSecondary}" Margin="10,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            
+                            <Button Content="✂️ Cắt tất cả highlight" Style="{StaticResource SecondaryButton}" Margin="0,10,0,0" Click="ExtractAllHighlights_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB 5: TREND ANALYSIS - PHÂN TÍCH XU HƯỚNG -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="📊 Xu hướng" Style="{StaticResource ModernTabItem}">
+                <Grid Margin="0,15,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="350"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="350"/>
+                    </Grid.ColumnDefinitions>
+                    
+                    <!-- Panel bên trái: Trending Videos -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <!-- Header -->
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="🔥" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Video Trending" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="Xem xu hướng theo quốc gia" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <!-- Filters -->
+                            <StackPanel Grid.Row="1">
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <StackPanel Grid.Column="0" Margin="0,0,5,0">
+                                        <TextBlock Text="Nền tảng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="TrendPlatformCombo" Style="{StaticResource ModernComboBox}" SelectionChanged="TrendPlatformCombo_Changed">
+                                            <ComboBoxItem Content="YouTube" IsSelected="True"/>
+                                            <ComboBoxItem Content="TikTok"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    
+                                    <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                                        <TextBlock Text="Quốc gia" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="TrendCountryCombo" Style="{StaticResource ModernComboBox}">
+                                            <ComboBoxItem Content="🇺🇸 Mỹ" Tag="US" IsSelected="True"/>
+                                            <ComboBoxItem Content="🇯🇵 Nhật Bản" Tag="JP"/>
+                                            <ComboBoxItem Content="🇰🇷 Hàn Quốc" Tag="KR"/>
+                                            <ComboBoxItem Content="🇻🇳 Việt Nam" Tag="VN"/>
+                                            <ComboBoxItem Content="🇹🇼 Đài Loan" Tag="TW"/>
+                                            <ComboBoxItem Content="🇹🇭 Thái Lan" Tag="TH"/>
+                                            <ComboBoxItem Content="🇮🇩 Indonesia" Tag="ID"/>
+                                            <ComboBoxItem Content="🇬🇧 Anh" Tag="GB"/>
+                                            <ComboBoxItem Content="🇩🇪 Đức" Tag="DE"/>
+                                            <ComboBoxItem Content="🇧🇷 Brazil" Tag="BR"/>
+                                            <ComboBoxItem Content="🇮🇳 Ấn Độ" Tag="IN"/>
+                                            <ComboBoxItem Content="🇨🇳 Trung Quốc" Tag="CN"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                                
+                                <Button Content="🔍 LẤY TRENDING" Style="{StaticResource PrimaryButton}" Click="GetTrending_Click"/>
+                            </StackPanel>
+                            
+                            <!-- Trending List -->
+                            <ListBox x:Name="TrendingVideosList" Grid.Row="2" Margin="0,15,0,0" 
+                                    Background="Transparent" BorderThickness="0"
+                                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                    SelectionChanged="TrendingVideosList_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#12121A" CornerRadius="8" Padding="10" Margin="0,0,0,8" Cursor="Hand">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="30"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <TextBlock Grid.Column="0" Text="{Binding Rank}" FontSize="16" FontWeight="Bold" 
+                                                          Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center"/>
+                                                
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Title}" Foreground="White" FontSize="12" 
+                                                              TextTrimming="CharacterEllipsis" FontWeight="Medium"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBlock Text="{Binding Channel}" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                        <TextBlock Text=" • " Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                        <TextBlock Text="{Binding ViewCountFormatted}" Foreground="{StaticResource SecondaryBrush}" FontSize="10"/>
+                                                        <TextBlock Text=" views" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                    
+                    <!-- Panel giữa: Phân tích & Đề xuất -->
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Margin="5,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <!-- Header -->
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="💡" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Đề xuất Nội dung" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="AI phân tích và gợi ý content" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <!-- Niche Input -->
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Text="Niche/Chủ đề của bạn (tuỳ chọn)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="NicheInput" Grid.Column="0" Style="{StaticResource ModernTextBox}" 
+                                            ToolTip="VD: Gaming, Review phim, Nấu ăn, Tech..."/>
+                                    <Button Grid.Column="1" Content="🤖 PHÂN TÍCH" Style="{StaticResource PrimaryButton}" 
+                                           Margin="10,0,0,0" Click="AnalyzeTrends_Click"/>
+                                </Grid>
+                            </StackPanel>
+                            
+                            <!-- Results -->
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="SuggestionPanel">
+                                    <!-- Trending Topics -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="🔥 Chủ đề đang Hot" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="TrendingTopicsText" Text="Nhấn 'Lấy Trending' để xem chủ đề hot..." 
+                                                      Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Content Ideas -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="💡 Ý tưởng Nội dung" Foreground="{StaticResource SecondaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="ContentIdeasText" Text="Chờ phân tích xu hướng..." 
+                                                      Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Title Patterns -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="📝 Công thức Title hiệu quả" Foreground="{StaticResource AccentOrangeBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="TitlePatternsText" Text="• Sử dụng số: 'Top 10...', '5 cách...'&#x0a;• Đặt câu hỏi: 'Làm sao...?'&#x0a;• Tạo tò mò: 'Bạn sẽ không tin...'" 
+                                                      Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- SEO Tips -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="🎯 Tips tối ưu SEO" Foreground="{StaticResource AccentPurpleBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="SeoTipsText" Text="• Keyword chính ở đầu title&#x0a;• Description 200+ từ&#x0a;• 10-15 tags liên quan&#x0a;• Thumbnail bắt mắt" 
+                                                      Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Platform Tips -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15">
+                                        <StackPanel>
+                                            <TextBlock Text="📱 Tips theo Platform" Foreground="{StaticResource AccentBlueBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="PlatformTipsText" Text="YouTube:&#x0a;• Video 10-15 phút tối ưu ads&#x0a;• Hook trong 30s đầu&#x0a;&#x0a;TikTok:&#x0a;• Video 15-60s hiệu quả nhất&#x0a;• Hook trong 3s đầu" 
+                                                      Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                    
+                    <!-- Panel bên phải: Phân tích Kênh -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            
+                            <!-- Header -->
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                                <TextBlock Text="📈" FontSize="24"/>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock Text="Phân tích Kênh" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="Phân tích bất kỳ kênh nào" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                            
+                            <!-- Channel Input -->
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Text="URL Kênh YouTube/TikTok" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox x:Name="ChannelUrlInput" Style="{StaticResource ModernTextBox}" 
+                                        ToolTip="VD: https://youtube.com/@MrBeast"/>
+                                <Button Content="📊 PHÂN TÍCH KÊNH" Style="{StaticResource PrimaryButton}" 
+                                       Margin="0,10,0,0" Click="AnalyzeChannel_Click"/>
+                            </StackPanel>
+                            
+                            <!-- Analysis Results -->
+                            <ScrollViewer Grid.Row="2" Margin="0,15,0,0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="ChannelAnalysisPanel">
+                                    <!-- Stats -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition/>
+                                                <RowDefinition/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,0,10">
+                                                <TextBlock Text="Trung bình views" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                <TextBlock x:Name="AvgViewsText" Text="--" Foreground="{StaticResource SecondaryBrush}" FontSize="18" FontWeight="Bold"/>
+                                            </StackPanel>
+                                            
+                                            <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,0,0,10">
+                                                <TextBlock Text="Views cao nhất" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                <TextBlock x:Name="MaxViewsText" Text="--" Foreground="{StaticResource PrimaryBrush}" FontSize="18" FontWeight="Bold"/>
+                                            </StackPanel>
+                                            
+                                            <StackPanel Grid.Column="0" Grid.Row="1">
+                                                <TextBlock Text="Độ dài tối ưu" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                <TextBlock x:Name="OptimalLengthText" Text="--" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
+                                            </StackPanel>
+                                            
+                                            <StackPanel Grid.Column="1" Grid.Row="1">
+                                                <TextBlock Text="Số video phân tích" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                                <TextBlock x:Name="TotalVideosText" Text="--" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- Top Videos -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="🏆 Video hiệu suất cao nhất" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <ListBox x:Name="TopVideosList" Background="Transparent" BorderThickness="0" Margin="0,8,0,0">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,5">
+                                                            <TextBlock Text="{Binding Title}" Foreground="White" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding ViewCountFormatted}" Foreground="{StaticResource SecondaryBrush}" FontSize="10"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </Border>
+                                    
+                                    <!-- Patterns -->
+                                    <Border Background="#12121A" CornerRadius="8" Padding="15">
+                                        <StackPanel>
+                                            <TextBlock Text="🔑 Pattern phát hiện" Foreground="{StaticResource AccentOrangeBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock x:Name="ChannelPatternsText" Text="Nhập URL kênh để phân tích..." 
+                                                      Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+        
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- FOOTER - STATUS BAR -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <Border Grid.Row="2" Background="#12121A" Padding="15,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <TextBlock x:Name="StatusText" Text="✓ Sẵn sàng" Foreground="{StaticResource SecondaryBrush}" FontSize="12"/>
+                    <TextBlock Text=" | " Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                    <TextBlock x:Name="CurrentTaskText" Text="Không có tác vụ" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                </StackPanel>
+                
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <TextBlock Text="Made with ❤️ by " Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                    <TextBlock Text="CuongKenn" Foreground="{StaticResource PrimaryBrush}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Text=" &amp; " Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                    <TextBlock Text="ThanhTrungDev" Foreground="{StaticResource AccentBlueBrush}" FontSize="11" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

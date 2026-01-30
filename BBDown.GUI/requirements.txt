@@ -1,0 +1,26 @@
+# Video Studio Pro - AI Dependencies
+# Cài đặt: pip install -r requirements.txt
+
+# Text-to-Speech (Miễn phí, chất lượng cao)
+edge-tts>=6.1.0
+
+# Speech-to-Text (OpenAI Whisper - Local)
+openai-whisper>=20231117
+
+# Video Processing
+opencv-python>=4.8.0
+moviepy>=1.0.3
+
+# Scene Detection  
+scenedetect[opencv]>=0.6.2
+
+# Utilities
+numpy>=1.24.0
+torch>=2.0.0  # Required for Whisper
+
+# Optional - Face/Emotion Detection
+# deepface>=0.0.79
+# mediapipe>=0.10.0
+
+# Optional - Local LLM
+# ollama>=0.1.0
