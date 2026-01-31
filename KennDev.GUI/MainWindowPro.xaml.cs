@@ -18,6 +18,7 @@ namespace KennDev.VideoTools
         private readonly DownloadService _downloadService;
         private readonly AIService _aiService;
         private readonly VideoEditorService _videoEditor;
+        private readonly SmartVideoEditorService _smartEditor;
         private readonly AutoReviewService _autoReview;
 
         private string? _currentVideoPath;
@@ -39,6 +40,7 @@ namespace KennDev.VideoTools
             _downloadService = new DownloadService(_basePath);
             _aiService = new AIService(_basePath);
             _videoEditor = new VideoEditorService(_basePath);
+            _smartEditor = new SmartVideoEditorService(_basePath);
             _autoReview = new AutoReviewService(_basePath);
 
             // Gắn event handlers
@@ -46,6 +48,7 @@ namespace KennDev.VideoTools
             _downloadService.ProgressChanged += DownloadService_ProgressChanged;
             _downloadService.DownloadCompleted += DownloadService_DownloadCompleted;
 
+            _smartEditor.LogMessage += (s, e) => LogToConsole(e);
             _aiService.LogMessage += (s, e) => LogToConsole(e);
             _videoEditor.LogMessage += (s, e) => LogToConsole(e);
             
@@ -375,6 +378,75 @@ namespace KennDev.VideoTools
                 StatusText.Text = $"⏳ Đang áp dụng hiệu ứng {filterName}...";
                 var output = await _videoEditor.ApplyFilterAsync(_currentVideoPath, filter);
                 StatusText.Text = $"✓ Đã áp dụng: {Path.GetFileName(output)}";
+            }
+        }
+
+        private async void AutoCutSilence_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_currentVideoPath))
+            {
+                MessageBox.Show("Vui lòng mở video trước!", "Lỗi");
+                return;
+            }
+
+            try
+            {
+                StatusText.Text = "⏳ Đang phân tích và cắt khoảng lặng...";
+                var output = await _smartEditor.AutoCutSilenceAsync(_currentVideoPath);
+                StatusText.Text = $"✓ Đã cắt: {Path.GetFileName(output)}";
+                
+                // Mở file sau khi xong
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{output}\"");
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi");
+            }
+        }
+
+        private async void AutoCaptions_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_currentVideoPath))
+            {
+                MessageBox.Show("Vui lòng mở video trước!", "Lỗi");
+                return;
+            }
+
+            try
+            {
+                StatusText.Text = "⏳ Đang nhận dạng giọng nói (Whisper AI)...";
+                
+                // 1. Extract audio & Transcribe
+                var transcript = await _aiService.SpeechToTextAsync(_currentVideoPath, new TranscriptionOptions { Model = "base" });
+                
+                // 2. Save SRT
+                var srtPath = Path.ChangeExtension(_currentVideoPath, ".srt");
+                await _aiService.ExportSrtAsync(transcript, srtPath);
+                
+                StatusText.Text = "⏳ Đang burn phụ đề vào video...";
+                
+                // 3. Burn-in subtitles
+                var output = await _smartEditor.BurnSubtitlesAsync(_currentVideoPath, srtPath);
+                
+                StatusText.Text = $"✓ Đã thêm sub: {Path.GetFileName(output)}";
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{output}\"");
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                MessageBox.Show($"Lỗi: {ex.Message}\n\nĐảm bảo đã cài đặt: pip install openai-whisper", "Lỗi");
+            }
+        }
+
+        private void AutoBGM_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show("Vui lòng chọn file nhạc nền!", "Thông báo");
+            var openFileDialog = new OpenFileDialog { Filter = "Audio Files|*.mp3;*.wav;*.m4a" };
+            if (openFileDialog.ShowDialog() == true)
+            {
+                // TODO: Implement Auto Ducking logic in SmartEditor
+                // await _smartEditor.AddBackgroundMusicAsync(_currentVideoPath, openFileDialog.FileName);
             }
         }
 

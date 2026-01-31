@@ -568,10 +568,22 @@
                     
                     <!-- Right: Effects & Export -->
                     <Border Grid.Column="2" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="🎨 Hiệu ứng" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
-                            
-                            <WrapPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="✨ Smart Tools (AI)" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
+                                
+                                <Button Content="✂️ Auto Cut Silence" Style="{StaticResource SecondaryButton}" Margin="0,0,0,8"
+                                        ToolTip="Tự động cắt bỏ đoạn im lặng (Jump Cut)" Click="AutoCutSilence_Click"/>
+                                
+                                <Button Content="📝 Auto Captions" Style="{StaticResource SecondaryButton}" Margin="0,0,0,8"
+                                        ToolTip="Tự động nhận dạng và burn phụ đề cứng" Click="AutoCaptions_Click"/>
+                                
+                                <Button Content="🎵 Auto BGM (Ducking)" Style="{StaticResource SecondaryButton}" Margin="0,0,0,8"
+                                        ToolTip="Thêm nhạc nền tự động giảm âm lượng khi có giọng nói" Click="AutoBGM_Click"/>
+
+                                <TextBlock Text="🎨 Hiệu ứng" FontSize="14" FontWeight="SemiBold" Foreground="White" Margin="0,20,0,15"/>
+                                
+                                <WrapPanel>
                                 <Button Content="B/W" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Grayscale" Click="ApplyFilter_Click"/>
                                 <Button Content="Sepia" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Sepia" Click="ApplyFilter_Click"/>
                                 <Button Content="Vintage" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,6,6" Tag="Vintage" Click="ApplyFilter_Click"/>
