@@ -374,9 +374,12 @@
                                 <StackPanel Grid.Column="0" Margin="0,0,5,0">
                                     <TextBlock Text="Views tối thiểu" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
                                     <ComboBox x:Name="MinViewsCombo" Style="{StaticResource ModernComboBox}" Margin="0,4,0,0">
+                                        <ComboBoxItem Content="0 (Tất cả)" Tag="0"/>
+                                        <ComboBoxItem Content="1K+" Tag="1000" IsSelected="True"/>
+                                        <ComboBoxItem Content="5K+" Tag="5000"/>
                                         <ComboBoxItem Content="10K+" Tag="10000"/>
                                         <ComboBoxItem Content="50K+" Tag="50000"/>
-                                        <ComboBoxItem Content="100K+" Tag="100000" IsSelected="True"/>
+                                        <ComboBoxItem Content="100K+" Tag="100000"/>
                                         <ComboBoxItem Content="500K+" Tag="500000"/>
                                         <ComboBoxItem Content="1M+" Tag="1000000"/>
                                     </ComboBox>
@@ -737,17 +740,32 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             
-                            <!-- Video Preview Placeholder -->
+                            <!-- Video Preview -->
                             <Border Grid.Row="0" Background="#0A0A10" CornerRadius="8">
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <TextBlock Text="🎬" FontSize="48" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Kéo thả video vào đây" Foreground="{StaticResource TextSecondary}" 
-                                              FontSize="14" Margin="0,10,0,0"/>
-                                    <TextBlock Text="hoặc click 'Mở video'" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
-                                </StackPanel>
+                                <Grid>
+                                    <!-- MediaElement for Video Playback -->
+                                    <MediaElement x:Name="VideoPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop"
+                                                  MediaOpened="VideoPlayer_MediaOpened" MediaEnded="VideoPlayer_MediaEnded"
+                                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    
+                                    <!-- Placeholder (shown when no video loaded) -->
+                                    <StackPanel x:Name="VideoPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="🎬" FontSize="48" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Kéo thả video vào đây" Foreground="{StaticResource TextSecondary}" 
+                                                  FontSize="14" Margin="0,10,0,0"/>
+                                        <TextBlock Text="hoặc click 'Mở video'" Foreground="{StaticResource TextSecondary}" FontSize="12"/>
+                                    </StackPanel>
+                                    
+                                    <!-- Video Info Overlay -->
+                                    <Border x:Name="VideoInfoOverlay" Visibility="Collapsed" 
+                                            Background="#80000000" CornerRadius="6" Padding="10" Margin="10"
+                                            VerticalAlignment="Top" HorizontalAlignment="Left">
+                                        <TextBlock x:Name="VideoInfoText" Foreground="White" FontSize="12"/>
+                                    </Border>
+                                </Grid>
                             </Border>
                             
-                            <!-- Timeline Placeholder -->
+                            <!-- Timeline and Controls -->
                             <Border Grid.Row="1" Background="#12121A" CornerRadius="8" Padding="15" Margin="0,10,0,0">
                                 <StackPanel>
                                     <Grid>
@@ -756,14 +774,17 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                            <Button Content="⏮" Style="{StaticResource SecondaryButton}" Padding="10,6"/>
-                                            <Button Content="▶" Style="{StaticResource PrimaryButton}" Padding="12,6" Margin="8,0"/>
-                                            <Button Content="⏭" Style="{StaticResource SecondaryButton}" Padding="10,6"/>
+                                            <Button Content="⏮" Style="{StaticResource SecondaryButton}" Padding="10,6" Click="VideoSeekStart_Click"/>
+                                            <Button x:Name="PlayPauseBtn" Content="▶" Style="{StaticResource PrimaryButton}" Padding="12,6" Margin="8,0" Click="VideoPlayPause_Click"/>
+                                            <Button Content="⏭" Style="{StaticResource SecondaryButton}" Padding="10,6" Click="VideoSeekEnd_Click"/>
+                                            <Button Content="🔊" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="8,0,0,0" Click="VideoMute_Click"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="00:00:00 / 00:00:00" Foreground="{StaticResource TextSecondary}" 
+                                        <TextBlock x:Name="VideoTimeText" Grid.Column="1" Text="00:00:00 / 00:00:00" Foreground="{StaticResource TextSecondary}" 
                                                   VerticalAlignment="Center"/>
                                     </Grid>
-                                    <Slider Margin="0,10,0,0" Background="{StaticResource BorderColor}"/>
+                                    <Slider x:Name="VideoSlider" Margin="0,10,0,0" Background="{StaticResource BorderColor}"
+                                            PreviewMouseDown="VideoSlider_PreviewMouseDown" PreviewMouseUp="VideoSlider_PreviewMouseUp"
+                                            ValueChanged="VideoSlider_ValueChanged"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
