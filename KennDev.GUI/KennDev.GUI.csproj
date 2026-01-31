@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>KennDev.VideoTools</AssemblyName>
+    <RootNamespace>KennDev.VideoTools</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>KennDev Video Tools - Công cụ tải video, chỉnh sửa, phân tích xu hướng với AI</Description>
+    <Authors>KennDev</Authors>
+    <Product>KennDev Video Tools</Product>
+    <Copyright>Copyright © 2026 KennDev. All rights reserved.</Copyright>
+    <Company>KennDev</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\KennDev.Core\KennDev.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ookii.Dialogs.Wpf" Version="5.0.1" />
+  </ItemGroup>
+
+</Project>
