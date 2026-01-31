@@ -20,12 +20,15 @@ namespace KennDev.VideoTools
         private readonly VideoEditorService _videoEditor;
         private readonly SmartVideoEditorService _smartEditor;
         private readonly AutoReviewService _autoReview;
+        private readonly ContentHunterService _contentHunter;
+        private readonly TranslationService _translator;
 
         private string? _currentVideoPath;
         private string? _outputPath;
 
         public ObservableCollection<DownloadQueueItem> DownloadQueue { get; } = new();
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
+        public ObservableCollection<HuntedVideo> HuntedVideos { get; } = new();
 
         public MainWindowPro()
         {
@@ -42,6 +45,8 @@ namespace KennDev.VideoTools
             _videoEditor = new VideoEditorService(_basePath);
             _smartEditor = new SmartVideoEditorService(_basePath);
             _autoReview = new AutoReviewService(_basePath);
+            _contentHunter = new ContentHunterService(_basePath);
+            _translator = new TranslationService();
 
             // Gắn event handlers
             _downloadService.LogMessage += (s, e) => LogToConsole(e);
@@ -51,6 +56,8 @@ namespace KennDev.VideoTools
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
             _aiService.LogMessage += (s, e) => LogToConsole(e);
             _videoEditor.LogMessage += (s, e) => LogToConsole(e);
+            _contentHunter.LogMessage += (s, e) => LogToConsole(e);
+            _translator.LogMessage += (s, e) => LogToConsole(e);
             
             _autoReview.LogMessage += (s, e) => AddReviewLog(e);
             _autoReview.ProgressChanged += AutoReview_ProgressChanged;
@@ -58,8 +65,206 @@ namespace KennDev.VideoTools
             // Bind data
             DownloadQueueList.ItemsSource = DownloadQueue;
             SceneResultList.ItemsSource = SceneResults;
+            HuntedVideosList.ItemsSource = HuntedVideos;
             OutputPathTextBox.Text = _outputPath;
+
+            // Load trending keywords on startup
+            _ = LoadTrendingKeywordsAsync();
         }
+
+        #region 🎯 Hunter Tab Events
+
+        private async Task LoadTrendingKeywordsAsync()
+        {
+            try
+            {
+                var keywords = await _contentHunter.GetBilibiliHotKeywordsAsync();
+                Dispatcher.Invoke(() =>
+                {
+                    TrendingKeywordsList.ItemsSource = keywords.Take(10);
+                });
+            }
+            catch { }
+        }
+
+        private void QuickKeyword_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string keyword)
+            {
+                HunterKeywordBox.Text = keyword;
+            }
+        }
+
+        private void TrendingKeyword_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string keyword)
+            {
+                HunterKeywordBox.Text = keyword;
+            }
+        }
+
+        private async void RefreshTrending_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadTrendingKeywordsAsync();
+        }
+
+        private async void StartHunt_Click(object sender, RoutedEventArgs e)
+        {
+            var keyword = HunterKeywordBox.Text?.Trim();
+            if (string.IsNullOrEmpty(keyword))
+            {
+                MessageBox.Show("Vui lòng nhập từ khóa!", "Lỗi");
+                return;
+            }
+
+            StatusText.Text = $"🎯 Đang săn video: {keyword}...";
+            HuntedVideos.Clear();
+
+            try
+            {
+                // Build options
+                var options = new HuntOptions
+                {
+                    MinViews = long.Parse((MinViewsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "100000"),
+                    MaxResults = int.Parse((MaxResultsCombo.SelectedItem as ComboBoxItem)?.Content?.ToString()?.Split(' ')[0] ?? "20"),
+                    Platforms = new List<string>()
+                };
+
+                if (HuntBilibiliCheck.IsChecked == true) options.Platforms.Add("Bilibili");
+                if (HuntDouyinCheck.IsChecked == true) options.Platforms.Add("Douyin");
+                if (HuntTikTokCheck.IsChecked == true) options.Platforms.Add("TikTok");
+                if (HuntYouTubeCheck.IsChecked == true) options.Platforms.Add("YouTube");
+
+                // Hunt!
+                var result = await _contentHunter.HuntAllPlatformsAsync(keyword, options);
+
+                foreach (var video in result.Videos)
+                {
+                    HuntedVideos.Add(video);
+                }
+
+                HuntResultCount.Text = $" ({result.Videos.Count} video)";
+                StatusText.Text = $"✓ Đã săn được {result.Videos.Count} video viral!";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi");
+            }
+        }
+
+        private async void DownloadHuntedVideo_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is HuntedVideo video)
+            {
+                try
+                {
+                    StatusText.Text = $"📥 Đang tải: {video.Title}...";
+                    var path = await _contentHunter.DownloadVideoAsync(video, _outputPath);
+                    StatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
+                    
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+                }
+                catch (Exception ex)
+                {
+                    StatusText.Text = $"❌ Lỗi tải: {ex.Message}";
+                }
+            }
+        }
+
+        private void SelectAllHunted_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectAllHuntedCheck.IsChecked == true)
+            {
+                HuntedVideosList.SelectAll();
+            }
+            else
+            {
+                HuntedVideosList.UnselectAll();
+            }
+            UpdateSelectedCount();
+        }
+
+        private void UpdateSelectedCount()
+        {
+            var count = HuntedVideosList.SelectedItems.Count;
+            SelectedHuntedCount.Text = $" ({count} đã chọn)";
+        }
+
+        private async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = HuntedVideosList.SelectedItems.Cast<HuntedVideo>().ToList();
+            if (selected.Count == 0)
+            {
+                MessageBox.Show("Vui lòng chọn video để tải!", "Lỗi");
+                return;
+            }
+
+            StatusText.Text = $"📥 Đang tải {selected.Count} video...";
+
+            try
+            {
+                var paths = await _contentHunter.DownloadBatchAsync(selected, _outputPath);
+                StatusText.Text = $"✓ Đã tải {paths.Count}/{selected.Count} video!";
+                
+                if (paths.Count > 0)
+                    System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(paths[0]) ?? _outputPath!);
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+            }
+        }
+
+        private async void AutoProcessHunted_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = HuntedVideosList.SelectedItems.Cast<HuntedVideo>().ToList();
+            if (selected.Count == 0)
+            {
+                MessageBox.Show("Vui lòng chọn video để xử lý!", "Lỗi");
+                return;
+            }
+
+            StatusText.Text = $"🚀 Đang xử lý tự động {selected.Count} video...";
+
+            foreach (var video in selected)
+            {
+                try
+                {
+                    // 1. Download
+                    StatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
+                    var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath);
+
+                    // 2. Transcribe (STT)
+                    StatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
+                    var transcript = await _aiService.SpeechToTextAsync(videoPath, new TranscriptionOptions { Model = "base" });
+
+                    // 3. Translate to Vietnamese
+                    StatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
+                    var translatedText = await _translator.TranslateAsync(transcript.FullText, "vi");
+
+                    // 4. Generate Vietnamese voice
+                    StatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
+                    var voicePath = Path.ChangeExtension(videoPath, "_vi_voice.mp3");
+                    await _aiService.TextToSpeechAsync(translatedText, voicePath, new VoiceOptions { Voice = "vi-VN-HoaiMyNeural" });
+
+                    // 5. Replace audio in video
+                    var outputPath = Path.ChangeExtension(videoPath, "_vi.mp4");
+                    await _videoEditor.ReplaceAudioAsync(videoPath, voicePath, outputPath);
+
+                    StatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
+                }
+                catch (Exception ex)
+                {
+                    LogToConsole($"❌ Lỗi xử lý {video.Title}: {ex.Message}");
+                }
+            }
+
+            StatusText.Text = $"✓ Đã xử lý xong {selected.Count} video!";
+            System.Diagnostics.Process.Start("explorer.exe", _outputPath!);
+        }
+
+        #endregion
 
         #region Download Tab Events
 
