@@ -6,6 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using KennDev.VideoTools.Services;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
@@ -25,6 +27,12 @@ namespace KennDev.VideoTools
 
         private string? _currentVideoPath;
         private string? _outputPath;
+        
+        // Video Player
+        private DispatcherTimer _videoTimer;
+        private bool _isDraggingSlider;
+        private bool _isVideoPlaying;
+        private TimeSpan _videoDuration;
 
         public ObservableCollection<DownloadQueueItem> DownloadQueue { get; } = new();
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
@@ -61,6 +69,10 @@ namespace KennDev.VideoTools
             
             _autoReview.LogMessage += (s, e) => AddReviewLog(e);
             _autoReview.ProgressChanged += AutoReview_ProgressChanged;
+
+            // Video Timer for playback position
+            _videoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            _videoTimer.Tick += VideoTimer_Tick;
 
             // Bind data
             DownloadQueueList.ItemsSource = DownloadQueue;
@@ -489,8 +501,120 @@ namespace KennDev.VideoTools
             };
             if (dialog.ShowDialog() == true)
             {
-                _currentVideoPath = dialog.FileName;
-                StatusText.Text = $"Đã mở: {Path.GetFileName(_currentVideoPath)}";
+                LoadVideoToPlayer(dialog.FileName);
+            }
+        }
+
+        private void LoadVideoToPlayer(string path)
+        {
+            try
+            {
+                _currentVideoPath = path;
+                VideoPlayer.Source = new Uri(path);
+                VideoPlayer.Play();
+                _isVideoPlaying = true;
+                _videoTimer.Start();
+                
+                // Hide placeholder, show video
+                VideoPlaceholder.Visibility = Visibility.Collapsed;
+                VideoInfoOverlay.Visibility = Visibility.Visible;
+                VideoInfoText.Text = $"📁 {Path.GetFileName(path)}";
+                
+                PlayPauseBtn.Content = "⏸";
+                StatusText.Text = $"Đã mở: {Path.GetFileName(path)}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Không thể mở video: {ex.Message}", "Lỗi");
+            }
+        }
+
+        private void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            if (VideoPlayer.NaturalDuration.HasTimeSpan)
+            {
+                _videoDuration = VideoPlayer.NaturalDuration.TimeSpan;
+                VideoSlider.Maximum = _videoDuration.TotalSeconds;
+                UpdateVideoTime();
+            }
+        }
+
+        private void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            VideoPlayer.Stop();
+            _isVideoPlaying = false;
+            PlayPauseBtn.Content = "▶";
+            VideoSlider.Value = 0;
+        }
+
+        private void VideoTimer_Tick(object? sender, EventArgs e)
+        {
+            if (!_isDraggingSlider && VideoPlayer.NaturalDuration.HasTimeSpan)
+            {
+                VideoSlider.Value = VideoPlayer.Position.TotalSeconds;
+                UpdateVideoTime();
+            }
+        }
+
+        private void UpdateVideoTime()
+        {
+            var current = VideoPlayer.Position;
+            VideoTimeText.Text = $"{current:hh\\:mm\\:ss} / {_videoDuration:hh\\:mm\\:ss}";
+        }
+
+        private void VideoPlayPause_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_currentVideoPath)) return;
+
+            if (_isVideoPlaying)
+            {
+                VideoPlayer.Pause();
+                _isVideoPlaying = false;
+                PlayPauseBtn.Content = "▶";
+            }
+            else
+            {
+                VideoPlayer.Play();
+                _isVideoPlaying = true;
+                PlayPauseBtn.Content = "⏸";
+            }
+        }
+
+        private void VideoSeekStart_Click(object sender, RoutedEventArgs e)
+        {
+            VideoPlayer.Position = TimeSpan.Zero;
+        }
+
+        private void VideoSeekEnd_Click(object sender, RoutedEventArgs e)
+        {
+            if (_videoDuration.TotalSeconds > 5)
+            {
+                VideoPlayer.Position = _videoDuration - TimeSpan.FromSeconds(5);
+            }
+        }
+
+        private void VideoMute_Click(object sender, RoutedEventArgs e)
+        {
+            VideoPlayer.IsMuted = !VideoPlayer.IsMuted;
+        }
+
+        private void VideoSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = true;
+        }
+
+        private void VideoSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = false;
+            VideoPlayer.Position = TimeSpan.FromSeconds(VideoSlider.Value);
+        }
+
+        private void VideoSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isDraggingSlider)
+            {
+                VideoPlayer.Position = TimeSpan.FromSeconds(e.NewValue);
+                UpdateVideoTime();
             }
         }
 
