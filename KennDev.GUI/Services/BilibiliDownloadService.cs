@@ -218,7 +218,12 @@ namespace KennDev.VideoTools.Services
                         // Download subtitles (default, unless skipped or in subtitle-only mode)
                         if (!options.SkipSubtitle && !options.SubtitleOnly)
                         {
+                            LogMessage?.Invoke(this, $"[Phụ đề] Đang tải phụ đề cho phần {page.index}...");
                             await DownloadSubtitlesAsync(page.aid, page.cid, page.epid, page.index, savePath, cancellationToken);
+                        }
+                        else if (options.SkipSubtitle)
+                        {
+                            LogMessage?.Invoke(this, $"[Phụ đề] ⏭️ Đã bỏ qua phụ đề (theo cài đặt)");
                         }
 
                         double progress = (double)(i + 1) / totalPages * 100;
@@ -470,6 +475,8 @@ namespace KennDev.VideoTools.Services
                 return;
             }
 
+            // Note: -sn flag removes embedded subtitles, but Bilibili videos typically don't have embedded subs
+            // Subtitles are usually downloaded as separate files which we handle via DownloadSubtitlesAsync
             var startInfo = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = ffmpegPath,

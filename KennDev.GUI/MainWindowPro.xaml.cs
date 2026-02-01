@@ -1459,6 +1459,12 @@ namespace KennDev.VideoTools
                     UseIntlApi = BiliIntlApiCheck.IsChecked == true
                 };
 
+                AppendBiliLog($"[⚙️ Cấu hình] Codec: {codec}, SkipSubtitle: {options.SkipSubtitle}, SkipMux: {options.SkipMux}");
+                if (options.VideoOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải video");
+                else if (options.AudioOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải audio");
+                else if (options.SubtitleOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải phụ đề");
+                else AppendBiliLog("[⚙️ Chế độ] Tải đầy đủ (video + audio + phụ đề)");
+
                 string savePath = BiliSavePathBox.Text.Trim();
                 if (string.IsNullOrEmpty(savePath))
                 {
