@@ -326,10 +326,17 @@ namespace KennDev.VideoTools.Services
             {
                 // Sử dụng tên tùy chỉnh
                 safeTitle = SanitizeFileName(options.CustomFileName);
-                // Nếu có nhiều phần, thêm index
+                
+                // Nếu có nhiều video, thêm index video
+                if (options.TotalVideos > 1)
+                {
+                    safeTitle = SanitizeFileName($"{options.CustomFileName}-{options.VideoIndex}");
+                }
+                
+                // Nếu có nhiều phần, thêm index phần
                 if (page.index > 1 || !string.IsNullOrEmpty(page.title))
                 {
-                    safeTitle = SanitizeFileName($"{options.CustomFileName} - P{page.index}");
+                    safeTitle = SanitizeFileName($"{safeTitle} - P{page.index}");
                 }
             }
             else

@@ -24,6 +24,8 @@ namespace KennDev.VideoTools.Models
 
         // Custom filename
         public string? CustomFileName { get; set; } = null;
+        public int VideoIndex { get; set; } = 1; // Current video index (for multiple URLs)
+        public int TotalVideos { get; set; } = 1; // Total number of videos
 
         // Phase 1: Download Modes
         public bool VideoOnly { get; set; } = false;

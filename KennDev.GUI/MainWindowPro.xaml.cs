@@ -37,6 +37,8 @@ namespace KennDev.VideoTools
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
         private CancellationTokenSource? _bilibiliCancellationTokenSource;
+        private int _currentVideoIndex = 0;
+        private int _totalVideos = 1;
 
         public ObservableCollection<DownloadQueueItem> DownloadQueue { get; } = new();
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
@@ -70,7 +72,14 @@ namespace KennDev.VideoTools
             _bilibiliService.ProgressChanged += (s, progress) => Dispatcher.Invoke(() => 
             {
                 BiliProgressBar.Value = progress;
-                BiliProgressText.Text = $"{progress:F1}%";
+                if (_totalVideos > 1)
+                {
+                    BiliProgressText.Text = $"Video {_currentVideoIndex}/{_totalVideos} - {progress:F1}%";
+                }
+                else
+                {
+                    BiliProgressText.Text = $"{progress:F1}%";
+                }
             });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
@@ -1349,10 +1358,22 @@ namespace KennDev.VideoTools
 
         private async void BiliParse_Click(object sender, RoutedEventArgs e)
         {
-            string url = BiliUrlBox.Text.Trim();
-            if (string.IsNullOrEmpty(url) || url == "https://www.bilibili.com/video/BV...")
+            string input = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
             {
                 MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Parse multiple URLs
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                .ToList();
+
+            if (urls.Count == 0)
+            {
+                MessageBox.Show("Không tìm thấy URL hợp lệ!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -1365,14 +1386,52 @@ namespace KennDev.VideoTools
 
             try
             {
-                var videoInfo = await _bilibiliService.GetVideoInfoAsync(url);
-                
-                BiliVideoInfoPanel.Visibility = Visibility.Visible;
-                BiliVideoTitle.Text = videoInfo.Title;
-                BiliVideoAuthor.Text = $"👤 {videoInfo.Author}";
-                BiliVideoDate.Text = $"📅 {videoInfo.PublishDate:yyyy-MM-dd}";
-                BiliVideoDuration.Text = $"⏱️ {videoInfo.Duration}";
-                BiliVideoPages.Text = $"📑 {videoInfo.PageCount} phần";
+                if (urls.Count == 1)
+                {
+                    // Single URL - show detailed info
+                    var videoInfo = await _bilibiliService.GetVideoInfoAsync(urls[0]);
+                    
+                    BiliVideoInfoPanel.Visibility = Visibility.Visible;
+                    BiliVideoTitle.Text = videoInfo.Title;
+                    BiliVideoAuthor.Text = $"👤 {videoInfo.Author}";
+                    BiliVideoDate.Text = $"📅 {videoInfo.PublishDate:yyyy-MM-dd}";
+                    BiliVideoDuration.Text = $"⏱️ {videoInfo.Duration}";
+                    BiliVideoPages.Text = $"📑 {videoInfo.PageCount} phần";
+                }
+                else
+                {
+                    // Multiple URLs - show summary
+                    int successCount = 0;
+                    int totalPages = 0;
+                    var failedUrls = new List<string>();
+
+                    for (int i = 0; i < urls.Count; i++)
+                    {
+                        try
+                        {
+                            var videoInfo = await _bilibiliService.GetVideoInfoAsync(urls[i]);
+                            successCount++;
+                            totalPages += videoInfo.PageCount;
+                        }
+                        catch
+                        {
+                            failedUrls.Add($"URL {i + 1}");
+                        }
+                    }
+
+                    BiliVideoInfoPanel.Visibility = Visibility.Visible;
+                    BiliVideoTitle.Text = $"📋 Phân tích nhiều video ({successCount}/{urls.Count} thành công)";
+                    BiliVideoAuthor.Text = $"👤 Nhiều tác giả";
+                    BiliVideoDate.Text = $"📅 {DateTime.Now:yyyy-MM-dd}";
+                    BiliVideoDuration.Text = $"⏱️ Nhiều video";
+                    BiliVideoPages.Text = $"📑 Tổng: {totalPages} phần";
+
+                    if (failedUrls.Count > 0)
+                    {
+                        MessageBox.Show($"Không thể phân tích: {string.Join(", ", failedUrls)}", 
+                            "Cảnh báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -1408,11 +1467,32 @@ namespace KennDev.VideoTools
 
         private async void BiliDownload_Click(object sender, RoutedEventArgs e)
         {
-            string url = BiliUrlBox.Text.Trim();
-            if (string.IsNullOrEmpty(url) || url == "https://www.bilibili.com/video/BV...")
+            string input = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
             {
                 MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
+            }
+
+            // Parse multiple URLs (mỗi link một dòng)
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                .ToList();
+
+            if (urls.Count == 0)
+            {
+                MessageBox.Show("Không tìm thấy URL hợp lệ!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Show info về số lượng URLs sẽ tải
+            if (urls.Count > 1)
+            {
+                var result = MessageBox.Show($"Sẽ tải {urls.Count} video.\nBạn có muốn tiếp tục?", 
+                    "Xác nhận", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result != MessageBoxResult.Yes)
+                    return;
             }
 
             var btn = sender as System.Windows.Controls.Button;
@@ -1479,15 +1559,56 @@ namespace KennDev.VideoTools
                     Directory.CreateDirectory(savePath);
                 }
 
-                await _bilibiliService.DownloadAsync(url, savePath, options, _bilibiliCancellationTokenSource.Token);
+                // Download multiple URLs
+                int successCount = 0;
+                int failCount = 0;
+                
+                // Set tracking variables
+                _totalVideos = urls.Count;
+                
+                // Debug: show URL count
+                AppendBiliLog($"[Debug] Tìm thấy {urls.Count} URL để tải");
+                
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    try
+                    {
+                        _currentVideoIndex = i + 1;
+                        
+                        // Update options with video index for custom filename
+                        options.VideoIndex = i + 1;
+                        options.TotalVideos = urls.Count;
+                        
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]}");
+                        BiliProgressBar.Value = 0;
+                        BiliProgressText.Text = $"Video {i + 1}/{urls.Count} - 0%";
+                        await _bilibiliService.DownloadAsync(urls[i], savePath, options, _bilibiliCancellationTokenSource.Token);
+                        successCount++;
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] ✓ Hoàn tất");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw; // Re-throw để xử lý ở ngoài
+                    }
+                    catch (Exception ex)
+                    {
+                        failCount++;
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] ✗ Lỗi: {ex.Message}");
+                        MessageBox.Show($"Lỗi tải URL {i + 1}:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
                 
                 // Kiểm tra xem có bị hủy không
                 if (!_bilibiliCancellationTokenSource.Token.IsCancellationRequested)
                 {
                     BiliProgressBar.Value = 100;
                     BiliProgressText.Text = "100% - Hoàn tất!";
-                    MessageBox.Show($"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}", 
-                        "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                    
+                    string message = urls.Count == 1 
+                        ? $"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}"
+                        : $"Tải xuống hoàn tất!\nThành công: {successCount}/{urls.Count}\nThất bại: {failCount}\nThư mục: {savePath}";
+                    
+                    MessageBox.Show(message, "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
             catch (OperationCanceledException)

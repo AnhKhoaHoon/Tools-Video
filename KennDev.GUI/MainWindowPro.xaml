@@ -328,18 +328,24 @@
                         <!-- URL Input -->
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="📎 Nhập URL video Bilibili" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                <TextBlock Text="📎 Nhập URL video Bilibili (mỗi link một dòng)" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
                                 <Grid Margin="0,15,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="140"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="BiliUrlBox" Style="{StaticResource ModernTextBox}" 
-                                            Text="https://www.bilibili.com/video/BV..." GotFocus="BiliUrl_GotFocus"/>
+                                            Text="https://www.bilibili.com/video/BV..." 
+                                            GotFocus="BiliUrl_GotFocus"
+                                            AcceptsReturn="True"
+                                            TextWrapping="Wrap"
+                                            VerticalScrollBarVisibility="Auto"
+                                            MinHeight="60"
+                                            MaxHeight="200"/>
                                     <Button Grid.Column="1" Content="🔍 Phân tích" Style="{StaticResource PrimaryButton}"
-                                            Margin="10,0,0,0" Click="BiliParse_Click"/>
+                                            Margin="10,0,0,0" Click="BiliParse_Click" VerticalAlignment="Top"/>
                                 </Grid>
-                                <TextBlock Text="Hỗ trợ: bv/av/ep/ss/medialist..." Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,8,0,0"/>
+                                <TextBlock Text="Hỗ trợ: bv/av/ep/ss/medialist... | Nhập nhiều URL, mỗi link một dòng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
 
