@@ -20,5 +20,25 @@ namespace KennDev.VideoTools.Models
         public bool DownloadSubtitle { get; set; } = false;
         public bool DownloadCover { get; set; } = false;
         public bool SkipMux { get; set; } = false;
+
+        // Phase 1: Download Modes
+        public bool VideoOnly { get; set; } = false;
+        public bool AudioOnly { get; set; } = false;
+        public bool SubtitleOnly { get; set; } = false;
+        public bool CoverOnly { get; set; } = false;
+        public bool DanmakuOnly { get; set; } = false;
+
+        // Phase 1: Page Selection
+        public string? SelectPage { get; set; } = null; // "1,2,3" or "3-5" or "ALL"
+
+        // Phase 1: Info Mode
+        public bool OnlyShowInfo { get; set; } = false;
+
+        // Phase 1: Authentication
+        public string? Cookie { get; set; } = null;
+        public string? AccessToken { get; set; } = null;
+
+        // Phase 1: API Mode
+        public bool UseIntlApi { get; set; } = false;
     }
 }

@@ -143,12 +143,38 @@ namespace KennDev.VideoTools.Services
                 // Parse URL
                 string id = await GetAvIdAsync(url);
                 
-                // Fetch video info
-                var fetcher = FetcherFactory.CreateFetcher(id, false);
+                // Phase 1: Apply Cookie/AccessToken if provided
+                if (!string.IsNullOrEmpty(options.Cookie))
+                {
+                    KennDev.Core.Config.COOKIE = options.Cookie;
+                    LogMessage?.Invoke(this, "[Auth] Đã áp dụng Cookie");
+                }
+                if (!string.IsNullOrEmpty(options.AccessToken))
+                {
+                    KennDev.Core.Config.TOKEN = options.AccessToken;
+                    LogMessage?.Invoke(this, "[Auth] Đã áp dụng Access Token");
+                }
+
+                // Phase 1: Use International API if requested
+                bool useIntlApi = options.UseIntlApi;
+                var fetcher = FetcherFactory.CreateFetcher(id, useIntlApi);
                 var vInfo = await fetcher.FetchAsync(id);
 
                 LogMessage?.Invoke(this, $"[Info] Tiêu đề: {vInfo.Title}");
                 LogMessage?.Invoke(this, $"[Info] Số phần: {vInfo.PagesInfo.Count}");
+
+                // Phase 1: Only Show Info Mode
+                if (options.OnlyShowInfo)
+                {
+                    LogMessage?.Invoke(this, "[Mode] Chế độ chỉ xem thông tin - không tải xuống");
+                    LogMessage?.Invoke(this, $"[Info] Mô tả: {vInfo.Desc}");
+                    foreach (var page in vInfo.PagesInfo)
+                    {
+                        LogMessage?.Invoke(this, $"  [P{page.index}] {page.title} (cid: {page.cid})");
+                    }
+                    LogMessage?.Invoke(this, "[✓] Hoàn tất phân tích!");
+                    return;
+                }
 
                 // Tạo thư mục nếu chưa có
                 if (!Directory.Exists(savePath))
@@ -156,8 +182,19 @@ namespace KennDev.VideoTools.Services
                     Directory.CreateDirectory(savePath);
                 }
 
+                // Phase 1: Parse page selection
+                var selectedPages = ParsePageSelection(options.SelectPage, vInfo.PagesInfo.Count);
+                var pagesToDownload = selectedPages.Any() 
+                    ? vInfo.PagesInfo.Where((p, idx) => selectedPages.Contains(idx)).ToList()
+                    : vInfo.PagesInfo;
+
+                if (selectedPages.Any())
+                {
+                    LogMessage?.Invoke(this, $"[Select] Đã chọn {pagesToDownload.Count} phần: {string.Join(", ", selectedPages.Select(i => i + 1))}");
+                }
+
                 // Download từng phần
-                int totalPages = vInfo.PagesInfo.Count;
+                int totalPages = pagesToDownload.Count;
                 for (int i = 0; i < totalPages; i++)
                 {
                     if (cancellationToken.IsCancellationRequested)
@@ -166,7 +203,7 @@ namespace KennDev.VideoTools.Services
                         break;
                     }
 
-                    var page = vInfo.PagesInfo[i];
+                    var page = pagesToDownload[i];
                     LogMessage?.Invoke(this, $"[{i + 1}/{totalPages}] Đang tải: {page.title}");
 
                     try
@@ -178,8 +215,8 @@ namespace KennDev.VideoTools.Services
                         // Download page
                         await DownloadPageAsync(parseResult, savePath, vInfo.Title, page, options, cancellationToken);
 
-                        // Download subtitles if requested
-                        if (options.DownloadSubtitle)
+                        // Download subtitles if requested (and not in subtitle-only mode)
+                        if (options.DownloadSubtitle && !options.SubtitleOnly)
                         {
                             await DownloadSubtitlesAsync(page.aid, page.cid, page.epid, page.index, savePath, cancellationToken);
                         }
@@ -202,8 +239,82 @@ namespace KennDev.VideoTools.Services
             }
         }
 
+        /// <summary>
+        /// Parse page selection string: "1,2,3" or "3-5" or "ALL"
+        /// Returns 0-based indices
+        /// </summary>
+        private List<int> ParsePageSelection(string? selection, int totalPages)
+        {
+            var result = new List<int>();
+            if (string.IsNullOrWhiteSpace(selection))
+                return result; // Empty = all pages
+
+            selection = selection.ToUpper().Trim();
+            
+            if (selection == "ALL")
+                return Enumerable.Range(0, totalPages).ToList();
+
+            var parts = selection.Split(',');
+            foreach (var part in parts)
+            {
+                var trimmed = part.Trim();
+                
+                if (trimmed.Contains('-'))
+                {
+                    // Range: "3-5"
+                    var range = trimmed.Split('-');
+                    if (range.Length == 2 && int.TryParse(range[0], out int start) && int.TryParse(range[1], out int end))
+                    {
+                        for (int i = start; i <= end; i++)
+                        {
+                            int index = i - 1; // Convert to 0-based
+                            if (index >= 0 && index < totalPages && !result.Contains(index))
+                                result.Add(index);
+                        }
+                    }
+                }
+                else if (int.TryParse(trimmed, out int pageNum))
+                {
+                    // Single page: "1", "2", "3"
+                    int index = pageNum - 1; // Convert to 0-based
+                    if (index >= 0 && index < totalPages && !result.Contains(index))
+                        result.Add(index);
+                }
+                else if (trimmed == "LAST" || trimmed == "LATEST")
+                {
+                    int index = totalPages - 1;
+                    if (!result.Contains(index))
+                        result.Add(index);
+                }
+            }
+
+            result.Sort();
+            return result;
+        }
+
         private async Task DownloadPageAsync(ParsedResult parseResult, string savePath, string videoTitle, Page page, BilibiliDownloadOptions options, CancellationToken cancellationToken)
         {
+            // Phase 1: Handle special download modes
+            if (options.SubtitleOnly)
+            {
+                await DownloadSubtitlesAsync(page.aid, page.cid, page.epid, page.index, savePath, cancellationToken);
+                return;
+            }
+
+            if (options.CoverOnly)
+            {
+                // TODO: Implement cover download
+                LogMessage?.Invoke(this, "  [⚠️] CoverOnly mode chưa được implement");
+                return;
+            }
+
+            if (options.DanmakuOnly)
+            {
+                // TODO: Implement danmaku download
+                LogMessage?.Invoke(this, "  [⚠️] DanmakuOnly mode chưa được implement");
+                return;
+            }
+
             // Sanitize filename
             string safeTitle = SanitizeFileName($"{videoTitle} - P{page.index} {page.title}");
             string outputPath = Path.Combine(savePath, $"{safeTitle}.mp4");
@@ -218,9 +329,13 @@ namespace KennDev.VideoTools.Services
                 string videoPath = "";
                 string audioPath = "";
 
+                // Phase 1: VideoOnly mode - only download video, skip audio
+                bool downloadVideo = !options.AudioOnly;
+                bool downloadAudio = !options.VideoOnly;
+
                 // Lấy video track tốt nhất
                 Video? selectedVideo = null;
-                if (parseResult.VideoTracks.Any())
+                if (downloadVideo && parseResult.VideoTracks.Any())
                 {
                     selectedVideo = parseResult.VideoTracks
                         .OrderByDescending(v => v.bandwith)
@@ -229,7 +344,7 @@ namespace KennDev.VideoTools.Services
 
                 // Lấy audio track tốt nhất
                 Audio? selectedAudio = null;
-                if (parseResult.AudioTracks.Any())
+                if (downloadAudio && parseResult.AudioTracks.Any())
                 {
                     selectedAudio = parseResult.AudioTracks
                         .OrderByDescending(a => a.bandwith)
@@ -237,7 +352,7 @@ namespace KennDev.VideoTools.Services
                 }
 
                 // Download video
-                if (selectedVideo != null)
+                if (selectedVideo != null && downloadVideo)
                 {
                     videoPath = Path.Combine(tempDir, $"{page.aid}.{page.cid}.P{page.index}.mp4.m4s");
                     LogMessage?.Invoke(this, $"  [Video] {selectedVideo.dfn} - {selectedVideo.codecs}");
@@ -245,15 +360,30 @@ namespace KennDev.VideoTools.Services
                 }
 
                 // Download audio
-                if (selectedAudio != null)
+                if (selectedAudio != null && downloadAudio)
                 {
                     audioPath = Path.Combine(tempDir, $"{page.aid}.{page.cid}.P{page.index}.m4a.m4s");
                     LogMessage?.Invoke(this, $"  [Audio] {selectedAudio.codecs} - {selectedAudio.bandwith} kbps");
                     await DownloadFileAsync(selectedAudio.baseUrl, audioPath, cancellationToken);
                 }
 
+                // Phase 1: Handle VideoOnly/AudioOnly modes - keep files separate
+                if (options.VideoOnly && !string.IsNullOrEmpty(videoPath))
+                {
+                    string videoOutput = Path.Combine(savePath, $"{safeTitle}_video.mp4");
+                    File.Move(videoPath, videoOutput, true);
+                    LogMessage?.Invoke(this, $"  [✓] Đã lưu video: {Path.GetFileName(videoOutput)}");
+                    outputPath = videoOutput;
+                }
+                else if (options.AudioOnly && !string.IsNullOrEmpty(audioPath))
+                {
+                    string audioOutput = Path.Combine(savePath, $"{safeTitle}_audio.m4a");
+                    File.Move(audioPath, audioOutput, true);
+                    LogMessage?.Invoke(this, $"  [✓] Đã lưu audio: {Path.GetFileName(audioOutput)}");
+                    outputPath = audioOutput;
+                }
                 // Mux video và audio nếu có cả hai
-                if (!string.IsNullOrEmpty(videoPath) && !string.IsNullOrEmpty(audioPath) && !options.SkipMux)
+                else if (!string.IsNullOrEmpty(videoPath) && !string.IsNullOrEmpty(audioPath) && !options.SkipMux)
                 {
                     LogMessage?.Invoke(this, $"  [Mux] Đang ghép video và audio...");
                     await MuxVideoAudioAsync(videoPath, audioPath, outputPath, cancellationToken);

@@ -213,7 +213,27 @@ namespace KennDev.VideoTools
                 DownloadDanmaku = ChkDanmaku.IsChecked == true,
                 DownloadSubtitle = ChkSubtitle.IsChecked == true,
                 DownloadCover = ChkCover.IsChecked == true,
-                SkipMux = ChkSkipMux.IsChecked == true
+                SkipMux = ChkSkipMux.IsChecked == true,
+
+                // Phase 1: Download Modes
+                VideoOnly = RbVideoOnly.IsChecked == true,
+                AudioOnly = RbAudioOnly.IsChecked == true,
+                SubtitleOnly = RbSubtitleOnly.IsChecked == true,
+                CoverOnly = RbCoverOnly.IsChecked == true,
+                DanmakuOnly = RbDanmakuOnly.IsChecked == true,
+
+                // Phase 1: Page Selection
+                SelectPage = string.IsNullOrWhiteSpace(TxtSelectPage.Text) ? null : TxtSelectPage.Text.Trim(),
+
+                // Phase 1: Info Mode
+                OnlyShowInfo = ChkOnlyShowInfo.IsChecked == true,
+
+                // Phase 1: Authentication
+                Cookie = string.IsNullOrWhiteSpace(TxtCookie.Text) ? null : TxtCookie.Text.Trim(),
+                AccessToken = string.IsNullOrWhiteSpace(TxtAccessToken.Text) ? null : TxtAccessToken.Text.Trim(),
+
+                // Phase 1: API Mode
+                UseIntlApi = ChkUseIntlApi.IsChecked == true
             };
 
             try

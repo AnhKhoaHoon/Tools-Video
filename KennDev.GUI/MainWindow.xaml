@@ -198,9 +198,69 @@
                                 <CheckBox x:Name="ChkSubtitle" Content="📄 Tải phụ đề" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
                                 <CheckBox x:Name="ChkCover" Content="🖼️ Tải ảnh bìa" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
                                 <CheckBox x:Name="ChkSkipMux" Content="⏭️ Bỏ qua ghép file" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
-                                <CheckBox x:Name="ChkInteractive" Content="🎮 Chế độ tương tác" Style="{StaticResource ModernCheckBoxStyle}"/>
+                                <CheckBox x:Name="ChkUseIntlApi" Content="🌏 API Quốc tế" Style="{StaticResource ModernCheckBoxStyle}"/>
                             </StackPanel>
                         </Grid>
+
+                        <!-- Phase 1: Advanced Options -->
+                        <Expander Header="⚙️ Tùy chọn nâng cao" Margin="0,20,0,0" 
+                                  Foreground="{StaticResource TextPrimaryBrush}">
+                            <StackPanel Margin="0,15,0,0">
+                                <!-- Download Modes -->
+                                <TextBlock Text="Chế độ tải xuống" FontSize="13" Margin="0,0,0,10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <WrapPanel Margin="0,0,0,15">
+                                    <RadioButton x:Name="RbDownloadAll" Content="🎬 Tất cả" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}" IsChecked="True" Margin="0,0,15,0"/>
+                                    <RadioButton x:Name="RbVideoOnly" Content="🎥 Chỉ video" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,15,0"/>
+                                    <RadioButton x:Name="RbAudioOnly" Content="🎵 Chỉ audio" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,15,0"/>
+                                    <RadioButton x:Name="RbSubtitleOnly" Content="📄 Chỉ phụ đề" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,15,0"/>
+                                    <RadioButton x:Name="RbCoverOnly" Content="🖼️ Chỉ ảnh bìa" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}" Margin="0,0,15,0"/>
+                                    <RadioButton x:Name="RbDanmakuOnly" Content="📝 Chỉ danmaku" GroupName="DownloadMode" 
+                                                 Style="{StaticResource ModernRadioButtonStyle}"/>
+                                </WrapPanel>
+
+                                <!-- Page Selection & Info Mode -->
+                                <Grid Margin="0,0,0,15">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,15,0">
+                                        <TextBlock Text="Chọn phần (để trống = tất cả)" FontSize="13" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBox x:Name="TxtSelectPage" Style="{StaticResource ModernTextBoxStyle}"
+                                                 Text="" ToolTip="Ví dụ: 1,2,3 hoặc 3-5 hoặc ALL"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+                                        <CheckBox x:Name="ChkOnlyShowInfo" Content="ℹ️ Chỉ xem thông tin" 
+                                                  Style="{StaticResource ModernCheckBoxStyle}" 
+                                                  ToolTip="Phân tích video nhưng không tải xuống"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Authentication -->
+                                <TextBlock Text="Xác thực (cho nội dung VIP)" FontSize="13" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="Cookie (WEB)" FontSize="11" Margin="0,0,0,5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBox x:Name="TxtCookie" Style="{StaticResource ModernTextBoxStyle}" 
+                                                 Text="" ToolTip="Cookie từ browser"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                        <TextBlock Text="Access Token (TV/APP)" FontSize="11" Margin="0,0,0,5" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBox x:Name="TxtAccessToken" Style="{StaticResource ModernTextBoxStyle}"
+                                                 Text="" ToolTip="Access token từ TV/APP API"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </Border>
 
