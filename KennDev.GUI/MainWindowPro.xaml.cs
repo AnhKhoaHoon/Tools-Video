@@ -37,6 +37,7 @@ namespace KennDev.VideoTools
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
         private CancellationTokenSource? _bilibiliCancellationTokenSource;
+        private CancellationTokenSource? _youtubeCancellationTokenSource;
         private int _currentVideoIndex = 0;
         private int _totalVideos = 1;
 
@@ -2344,6 +2345,365 @@ namespace KennDev.VideoTools
             TikTokLogBox.ScrollToEnd();
         }
 
+        #endregion
+
+        #region === YOUTUBE TAB ===
+
+        private async void YouTubeParse_Click(object sender, RoutedEventArgs e)
+        {
+            string input = YouTubeUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
+            {
+                MessageBox.Show("Vui lòng nhập URL YouTube!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Đang phân tích...";
+            }
+
+            try
+            {
+                AppendYouTubeLog($"[Phân tích] {input}");
+                
+                // Detect URL type
+                var isPlaylist = input.Contains("playlist?list=") || input.Contains("&list=");
+                var isChannel = input.Contains("/@") || input.Contains("/channel/") || input.Contains("/c/") || input.Contains("/user/");
+                
+                var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                if (!File.Exists(ytDlpPath))
+                {
+                    AppendYouTubeLog("[Tải] Đang tải yt-dlp...");
+                    await EnsureYtDlpExists(ytDlpPath);
+                }
+
+                // Use yt-dlp to get info in JSON format
+                var args = isPlaylist || isChannel ? "-J --flat-playlist" : "-J";
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ytDlpPath,
+                    Arguments = $"{args} \"{input}\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+
+                using var process = System.Diagnostics.Process.Start(startInfo);
+                if (process != null)
+                {
+                    var output = await process.StandardOutput.ReadToEndAsync();
+                    await process.WaitForExitAsync();
+
+                    try
+                    {
+                        // Parse JSON response
+                        var json = System.Text.Json.JsonDocument.Parse(output);
+                        var root = json.RootElement;
+
+                        if (isPlaylist || isChannel)
+                        {
+                            // Playlist or Channel
+                            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : "Playlist";
+                            var videoCount = 0;
+                            
+                            if (root.TryGetProperty("playlist_count", out var countProp))
+                            {
+                                videoCount = countProp.GetInt32();
+                            }
+                            else if (root.TryGetProperty("entries", out var entriesProp))
+                            {
+                                videoCount = entriesProp.GetArrayLength();
+                            }
+
+                            var uploader = root.TryGetProperty("uploader", out var uploaderProp) ? uploaderProp.GetString() : "";
+
+                            YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                            YouTubeVideoTitle.Text = title ?? "Playlist/Channel";
+                            YouTubeVideoAuthor.Text = !string.IsNullOrEmpty(uploader) ? $"👤 {uploader}" : "👤 Unknown";
+                            YouTubeVideoInfo.Text = $"📊 {videoCount} video";
+                            
+                            AppendYouTubeLog($"[✓] Tên: {title}");
+                            AppendYouTubeLog($"[✓] Kênh: {uploader}");
+                            AppendYouTubeLog($"[✓] Tổng số: {videoCount} video");
+                        }
+                        else
+                        {
+                            // Single video
+                            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : "Video";
+                            var uploader = root.TryGetProperty("uploader", out var uploaderProp) ? uploaderProp.GetString() : "Unknown";
+                            var duration = root.TryGetProperty("duration", out var durationProp) ? durationProp.GetInt32() : 0;
+                            var viewCount = root.TryGetProperty("view_count", out var viewProp) ? viewProp.GetInt64() : 0;
+
+                            YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                            YouTubeVideoTitle.Text = title ?? "Video";
+                            YouTubeVideoAuthor.Text = $"👤 {uploader}";
+                            YouTubeVideoInfo.Text = $"⏱️ {TimeSpan.FromSeconds(duration):mm\\:ss} | 👁️ {FormatNumber(viewCount)} views";
+                            
+                            AppendYouTubeLog($"[✓] Tiêu đề: {title}");
+                            AppendYouTubeLog($"[✓] Kênh: {uploader}");
+                            AppendYouTubeLog($"[✓] Thời lượng: {TimeSpan.FromSeconds(duration):mm\\:ss}");
+                            AppendYouTubeLog($"[✓] Lượt xem: {FormatNumber(viewCount)}");
+                        }
+                    }
+                    catch (System.Text.Json.JsonException ex)
+                    {
+                        YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                        YouTubeVideoTitle.Text = "Video YouTube";
+                        YouTubeVideoAuthor.Text = "📹 Phát hiện video";
+                        YouTubeVideoInfo.Text = "";
+                        
+                        AppendYouTubeLog($"[Cảnh báo] Không parse được JSON: {ex.Message}");
+                        AppendYouTubeLog("[OK] Có thể tải xuống");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi phân tích:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendYouTubeLog($"[Lỗi] {ex.Message}");
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "🔍 Phân tích";
+                }
+            }
+        }
+
+        private async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
+        {
+            string input = YouTubeUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
+            {
+                MessageBox.Show("Vui lòng nhập URL YouTube!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⬇️ ĐANG TẢI...";
+            }
+
+            _youtubeCancellationTokenSource = new CancellationTokenSource();
+            YouTubeProgressPanel.Visibility = Visibility.Visible;
+            YouTubeProgressBar.Value = 0;
+            YouTubeProgressText.Text = "0%";
+            YouTubeCancelButton.IsEnabled = true;
+
+            try
+            {
+                var quality = YouTubeQualityCombo.SelectedIndex switch
+                {
+                    0 => VideoQuality.Best,
+                    1 => VideoQuality.Best,      // 4K -> Best
+                    2 => VideoQuality.Best,      // 2K -> Best
+                    3 => VideoQuality.HD1080,
+                    4 => VideoQuality.HD720,
+                    5 => VideoQuality.SD480,
+                    6 => VideoQuality.SD480,     // 360p -> 480p
+                    7 => VideoQuality.AudioOnly,
+                    _ => VideoQuality.Best
+                };
+
+                var options = new DownloadOptions
+                {
+                    OutputPath = string.IsNullOrEmpty(YouTubeSavePathBox.Text) 
+                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "YouTube")
+                        : YouTubeSavePathBox.Text,
+                    Quality = quality,
+                    DownloadSubtitles = YouTubeSubtitlesCheck.IsChecked == true,
+                    DownloadThumbnail = YouTubeThumbnailCheck.IsChecked == true
+                };
+
+                Directory.CreateDirectory(options.OutputPath);
+
+                int maxConcurrent = 3;
+                if (int.TryParse(YouTubeConcurrentBox.Text, out int concurrent))
+                {
+                    maxConcurrent = Math.Clamp(concurrent, 1, 10);
+                }
+
+                AppendYouTubeLog($"[Bắt đầu] {input}");
+                AppendYouTubeLog($"[Cài đặt] Chất lượng: {quality}, Song song: {maxConcurrent}");
+
+                var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(u => u.Trim())
+                    .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                    .ToList();
+
+                var playlistUrls = urls.Where(u => u.Contains("playlist?list=") || u.Contains("/@") || u.Contains("/channel/")).ToList();
+                var singleVideoUrls = urls.Except(playlistUrls).ToList();
+
+                int completedCount = 0;
+
+                // Handle playlists (simplified version - uses yt-dlp built-in parallel)
+                if (playlistUrls.Any())
+                {
+                    foreach (var url in playlistUrls)
+                    {
+                        AppendYouTubeLog($"[Playlist] {url}");
+                        var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                        
+                        var qualityArg = quality switch
+                        {
+                            VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                            VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                            VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                            VideoQuality.AudioOnly => "-f bestaudio",
+                            _ => "-f best"
+                        };
+
+                        var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
+                        var limitArg = !string.IsNullOrEmpty(YouTubeLimitBox.Text) ? $"--max-downloads {YouTubeLimitBox.Text}" : "";
+                        
+                        var args = $"{qualityArg} {subsArg} {limitArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                        
+                        var psi = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = ytDlpPath,
+                            Arguments = args,
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            CreateNoWindow = true
+                        };
+
+                        using var proc = System.Diagnostics.Process.Start(psi);
+                        if (proc != null)
+                        {
+                            await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
+                            AppendYouTubeLog($"[✓] Playlist hoàn tất");
+                        }
+                    }
+                }
+
+                // Handle single videos
+                if (singleVideoUrls.Any())
+                {
+                    AppendYouTubeLog($"[Video] Tải {singleVideoUrls.Count} video song song...");
+                    YouTubeProgressText.Text = $"0/{singleVideoUrls.Count} video";
+                    
+                    var semaphore = new System.Threading.SemaphoreSlim(maxConcurrent);
+                    var lockObj = new object();
+                    
+                    var tasks = singleVideoUrls.Select(async url =>
+                    {
+                        await semaphore.WaitAsync(_youtubeCancellationTokenSource.Token);
+                        try
+                        {
+                            var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                            
+                            var qualityArg = quality switch
+                            {
+                                VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                                VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                                VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                                VideoQuality.AudioOnly => "-f bestaudio",
+                                _ => "-f best"
+                            };
+
+                            var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
+                            var args = $"{qualityArg} {subsArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                            
+                            var psi = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = ytDlpPath,
+                                Arguments = args,
+                                UseShellExecute = false,
+                                CreateNoWindow = true
+                            };
+
+                            using var proc = System.Diagnostics.Process.Start(psi);
+                            if (proc != null)
+                            {
+                                await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
+                                
+                                if (proc.ExitCode == 0)
+                                {
+                                    lock (lockObj)
+                                    {
+                                        completedCount++;
+                                        var progress = (double)completedCount / singleVideoUrls.Count * 100;
+                                        Dispatcher.Invoke(() =>
+                                        {
+                                            YouTubeProgressBar.Value = progress;
+                                            YouTubeProgressText.Text = $"{completedCount}/{singleVideoUrls.Count} video";
+                                            AppendYouTubeLog($"[✓] {completedCount}/{singleVideoUrls.Count}");
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            semaphore.Release();
+                        }
+                    }).ToList();
+
+                    await Task.WhenAll(tasks);
+                }
+
+                YouTubeProgressBar.Value = 100;
+                YouTubeProgressText.Text = "Hoàn tất!";
+                AppendYouTubeLog($"[✓] HOÀN TẤT!");
+                MessageBox.Show($"Đã tải xong!\nLưu tại: {options.OutputPath}", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+                AppendYouTubeLog("[✖] Đã hủy");
+            }
+            catch (Exception ex)
+            {
+                YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+                MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendYouTubeLog($"[✗] {ex.Message}");
+            }
+            finally
+            {
+                YouTubeCancelButton.IsEnabled = false;
+                _youtubeCancellationTokenSource?.Dispose();
+                _youtubeCancellationTokenSource = null;
+                
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "⬇️ TẢI NGAY";
+                }
+            }
+        }
+
+        private void YouTubeCancel_Click(object sender, RoutedEventArgs e)
+        {
+            _youtubeCancellationTokenSource?.Cancel();
+            YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+            AppendYouTubeLog("[✖] Đã hủy");
+        }
+
+        private void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VistaFolderBrowserDialog();
+            if (dialog.ShowDialog() == true)
+            {
+                YouTubeSavePathBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private void AppendYouTubeLog(string message)
+        {
+            YouTubeLogBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}\n");
+            YouTubeLogBox.ScrollToEnd();
+        }
+
+        #endregion
+
         private async Task EnsureYtDlpExists(string ytDlpPath)
         {
             var toolsDir = Path.GetDirectoryName(ytDlpPath);
@@ -2365,8 +2725,6 @@ namespace KennDev.VideoTools
                 return $"{number / 1000.0:F1}K";
             return number.ToString();
         }
-
-        #endregion
     }
 
     #region View Models
