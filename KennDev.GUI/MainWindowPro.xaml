@@ -608,7 +608,7 @@
                                 </StackPanel>
                                 
                                 <StackPanel Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="1" Orientation="Horizontal">
-                                    <CheckBox Content="Tải phụ đề" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,0" x:Name="DownloadSubsCheck"/>
+                                    <CheckBox Content="Bỏ qua phụ đề" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,0" x:Name="SkipSubsCheck"/>
                                     <CheckBox Content="Tải thumbnail" Style="{StaticResource ModernCheckBox}" Margin="0,0,20,0" x:Name="DownloadThumbCheck"/>
                                 </StackPanel>
                             </Grid>

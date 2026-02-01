@@ -382,7 +382,7 @@ namespace KennDev.VideoTools
             {
                 OutputPath = _outputPath ?? "",
                 Quality = quality,
-                DownloadSubtitles = DownloadSubsCheck.IsChecked == true,
+                DownloadSubtitles = !(SkipSubsCheck.IsChecked == true), // Invert: skip = true means don't download
                 DownloadThumbnail = DownloadThumbCheck.IsChecked == true
             });
 
