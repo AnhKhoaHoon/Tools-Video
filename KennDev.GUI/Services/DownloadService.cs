@@ -16,7 +16,7 @@ namespace KennDev.VideoTools.Services
     public class DownloadService
     {
         private readonly string _ytDlpPath;
-        private readonly string _bbdownPath;
+        private readonly BilibiliDownloadService _bilibiliService;
         private readonly string _ffmpegPath;
         private readonly ConcurrentQueue<DownloadTask> _downloadQueue;
         private readonly ConcurrentDictionary<string, DownloadTask> _activeTasks;
@@ -30,10 +30,13 @@ namespace KennDev.VideoTools.Services
         public DownloadService(string basePath)
         {
             _ytDlpPath = Path.Combine(basePath, "tools", "yt-dlp.exe");
-            _bbdownPath = Path.Combine(basePath, "BBDown.exe");
+            _bilibiliService = new BilibiliDownloadService();
             _ffmpegPath = Path.Combine(basePath, "ffmpeg", "ffmpeg.exe");
             _downloadQueue = new ConcurrentQueue<DownloadTask>();
             _activeTasks = new ConcurrentDictionary<string, DownloadTask>();
+            
+            // Hook events từ BilibiliDownloadService
+            _bilibiliService.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
         }
 
         /// <summary>
@@ -162,18 +165,20 @@ namespace KennDev.VideoTools.Services
         }
 
         /// <summary>
-        /// Tải với BBDown (Bilibili)
+        /// Tải với BilibiliDownloadService (Bilibili)
         /// </summary>
         private async Task DownloadWithBBDownAsync(DownloadTask task)
         {
-            var args = new StringBuilder();
-            args.Append($"\"{task.Url}\"");
-            args.Append($" --work-dir \"{task.Options.OutputPath}\"");
-            
-            if (!string.IsNullOrEmpty(_ffmpegPath) && File.Exists(_ffmpegPath))
-                args.Append($" --ffmpeg-path \"{_ffmpegPath}\"");
+            var options = new Models.BilibiliDownloadOptions
+            {
+                VideoCodec = task.Options.PreferredCodec ?? "hevc",
+                DownloadDanmaku = false,
+                DownloadSubtitle = task.Options.DownloadSubtitles,
+                DownloadCover = task.Options.DownloadThumbnail,
+                SkipMux = false
+            };
 
-            await RunProcessAsync(_bbdownPath, args.ToString(), task);
+            await _bilibiliService.DownloadAsync(task.Url, task.Options.OutputPath, options, CancellationToken.None);
         }
 
         /// <summary>

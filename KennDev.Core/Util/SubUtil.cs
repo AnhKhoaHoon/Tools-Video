@@ -168,7 +168,7 @@ public static partial class SubUtil
             "uk"                => ("ukr", "??????????"),
             "ur"                => ("urd", "Urdu"),
             "vi"                => ("vie", "Ti?ng Vi?t"),
-            //Quá nhi?u, lu?i tra ti?p
+            //Quá nhiều, luời tra tiếp
             //"ie"                => ("", ""),
             //"oc"                => ("",   ""),
             //"or"                => ("",   ""),

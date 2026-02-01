@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Navigation;
 using Microsoft.Win32;
+using KennDev.VideoTools.Services;
+using KennDev.VideoTools.Models;
 
 namespace KennDev.VideoTools
 {
@@ -16,19 +18,25 @@ namespace KennDev.VideoTools
         private CancellationTokenSource? _cancellationTokenSource;
         private bool _isDownloading = false;
         private Process? _downloadProcess;
-        private string _bbdownPath = "";
         private string _ffmpegPath = "";
+        private BilibiliDownloadService _bilibiliService;
 
         public MainWindow()
         {
             InitializeComponent();
+            _bilibiliService = new BilibiliDownloadService();
+            _bilibiliService.LogMessage += (s, msg) => Dispatcher.Invoke(() => AppendLog(msg));
+            _bilibiliService.ProgressChanged += (s, progress) => Dispatcher.Invoke(() => 
+            {
+                DownloadProgress.Value = progress;
+                TxtProgressPercent.Text = $"{progress:F1}%";
+            });
             InitializeApp();
         }
 
         private void InitializeApp()
         {
-            // Tìm BBDown.exe
-            _bbdownPath = FindBBDownExecutable();
+
             _ffmpegPath = FindFFmpegExecutable();
             
             // Thiết lập thư mục mặc định
@@ -43,15 +51,8 @@ namespace KennDev.VideoTools
                 catch { }
             }
 
-            if (string.IsNullOrEmpty(_bbdownPath))
-            {
-                AppendLog("[⚠️ Cảnh báo] Không tìm thấy BBDown.exe!");
-                AppendLog("[💡 Gợi ý] Hãy build BBDown CLI trước hoặc copy BBDown.exe vào thư mục này.");
-            }
-            else
-            {
-                AppendLog($"[✓] Đã tìm thấy BBDown: {_bbdownPath}");
-            }
+            // Sử dụng BilibiliDownloadService tích hợp, không cần BBDown.exe
+            AppendLog("[✓] Sử dụng Bilibili Download Service tích hợp");
 
             if (string.IsNullOrEmpty(_ffmpegPath))
             {
@@ -106,23 +107,7 @@ namespace KennDev.VideoTools
             return string.Empty;
         }
 
-        private string FindBBDownExecutable()
-        {
-            string[] possiblePaths =
-            {
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "BBDown.exe"),
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bbdown-cli", "BBDown.exe"),
-                @"C:\Users\HNC\Desktop\Tools tải bilibili\BBDown\BBDown\bin\Release\net9.0\BBDown.exe",
-                @"C:\Users\HNC\Desktop\Tools tải bilibili\BBDown\BBDown\bin\Debug\net9.0\BBDown.exe",
-            };
 
-            foreach (var path in possiblePaths)
-            {
-                if (File.Exists(path))
-                    return Path.GetFullPath(path);
-            }
-            return string.Empty;
-        }
 
         private void TxtUrl_GotFocus(object sender, RoutedEventArgs e)
         {
@@ -139,42 +124,26 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            if (string.IsNullOrEmpty(_bbdownPath))
-            {
-                MessageBox.Show("Không tìm thấy BBDown.exe!\nVui lòng build BBDown CLI trước.", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
-
             BtnParse.IsEnabled = false;
             BtnParse.Content = "⏳ Đang phân tích...";
             AppendLog($"[Phân tích] URL: {url}");
 
             try
             {
-                var result = await RunBBDownAsync($"\"{url}\" -info", CancellationToken.None);
+                var videoInfo = await _bilibiliService.GetVideoInfoAsync(url);
                 
                 VideoInfoPanel.Visibility = Visibility.Visible;
-                
-                // Parse title từ output
-                var titleMatch = Regex.Match(result, @"Title:\s*(.+?)(?:\r?\n|$)");
-                if (titleMatch.Success)
-                    TxtVideoTitle.Text = titleMatch.Groups[1].Value.Trim();
-                else
-                    TxtVideoTitle.Text = "Video Bilibili";
-
-                // Parse author
-                var authorMatch = Regex.Match(result, @"Owner:\s*(.+?)(?:\r?\n|$)");
-                if (authorMatch.Success)
-                    TxtAuthor.Text = "👤 " + authorMatch.Groups[1].Value.Trim();
-
-                TxtPublishDate.Text = "📅 " + DateTime.Now.ToString("yyyy-MM-dd");
-                TxtDescription.Text = "Nhấn 'Bắt đầu tải xuống' để tải video này.";
+                TxtVideoTitle.Text = videoInfo.Title;
+                TxtAuthor.Text = "👤 " + videoInfo.Author;
+                TxtPublishDate.Text = "📅 " + videoInfo.PublishDate.ToString("yyyy-MM-dd");
+                TxtDescription.Text = $"Thời lượng: {videoInfo.Duration}\nSố phần: {videoInfo.PageCount}\n\nNhấn 'Bắt đầu tải xuống' để tải video này.";
 
                 AppendLog("[✓] Phân tích thành công!");
             }
             catch (Exception ex)
             {
                 AppendLog($"[Lỗi] {ex.Message}");
+                MessageBox.Show($"Lỗi phân tích video:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
                 VideoInfoPanel.Visibility = Visibility.Collapsed;
             }
             finally
@@ -190,12 +159,6 @@ namespace KennDev.VideoTools
             if (string.IsNullOrEmpty(url) || url == "https://www.bilibili.com/video/BV...")
             {
                 MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (string.IsNullOrEmpty(_bbdownPath))
-            {
-                MessageBox.Show("Không tìm thấy BBDown.exe!\nVui lòng build BBDown CLI trước.", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -234,67 +197,50 @@ namespace KennDev.VideoTools
 
         private async Task StartRealDownloadAsync(string url, CancellationToken cancellationToken)
         {
-            // Xây dựng arguments
-            StringBuilder args = new StringBuilder();
-            args.Append($"\"{url}\"");
-            args.Append($" --work-dir \"{TxtSavePath.Text}\"");
+            TxtProgressStatus.Text = "Đang tải xuống...";
             
-            // Thêm đường dẫn ffmpeg
-            if (!string.IsNullOrEmpty(_ffmpegPath))
-            {
-                args.Append($" --ffmpeg-path \"{_ffmpegPath}\"");
-            }
-
-            // Encoding priority
-            if (CmbCodec.SelectedIndex == 0)
-                args.Append(" -e \"hevc\"");
-            else if (CmbCodec.SelectedIndex == 1)
-                args.Append(" -e \"avc\"");
+            // Xác định codec
+            string codec = "hevc";
+            if (CmbCodec.SelectedIndex == 1)
+                codec = "avc";
             else if (CmbCodec.SelectedIndex == 2)
-                args.Append(" -e \"av1\"");
+                codec = "av1";
 
-            // Các tùy chọn
-            if (ChkDanmaku.IsChecked == true)
-                args.Append(" -dd");
-            if (ChkSubtitle.IsChecked == true)
-                args.Append(" --skip-subtitle false");
-            if (ChkCover.IsChecked == true)
-                args.Append(" --skip-cover false");
-            if (ChkSkipMux.IsChecked == true)
-                args.Append(" --skip-mux");
-            if (ChkInteractive.IsChecked == true)
-                args.Append(" -ia");
-
-            string arguments = args.ToString();
-            AppendLog($"[Lệnh] BBDown {arguments}");
-
-            var startInfo = new ProcessStartInfo
+            // Tạo options
+            var options = new BilibiliDownloadOptions
             {
-                FileName = _bbdownPath,
-                Arguments = arguments,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-                WorkingDirectory = TxtSavePath.Text
+                VideoCodec = codec,
+                DownloadDanmaku = ChkDanmaku.IsChecked == true,
+                DownloadSubtitle = ChkSubtitle.IsChecked == true,
+                DownloadCover = ChkCover.IsChecked == true,
+                SkipMux = ChkSkipMux.IsChecked == true
             };
 
-            _downloadProcess = new Process { StartInfo = startInfo };
-            
-            _downloadProcess.OutputDataReceived += (s, e) =>
+            try
             {
-                if (!string.IsNullOrEmpty(e.Data))
-                {
-                    Dispatcher.Invoke(() =>
-                    {
-                        AppendLog(e.Data);
-                        ParseProgress(e.Data);
-                    });
-                }
-            };
+                await _bilibiliService.DownloadAsync(url, TxtSavePath.Text, options, cancellationToken);
+                
+                TxtProgressStatus.Text = "✓ Hoàn tất!";
+                TxtProgressPercent.Text = "100%";
+                DownloadProgress.Value = 100;
+                
+                MessageBox.Show($"Tải xuống hoàn tất!\nFile được lưu tại: {TxtSavePath.Text}", 
+                    "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                AppendLog("[✗] Đã hủy tải xuống");
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"[Lỗi] {ex.Message}");
+                MessageBox.Show($"Lỗi tải xuống:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
+        private async Task StartRealDownloadAsync_Old(string url, CancellationToken cancellationToken)
+        {
+            // Backup old implementation
             _downloadProcess.ErrorDataReceived += (s, e) =>
             {
                 if (!string.IsNullOrEmpty(e.Data))
@@ -363,43 +309,7 @@ namespace KennDev.VideoTools
                 TxtProgressStatus.Text = "Hoàn tất!";
         }
 
-        private async Task<string> RunBBDownAsync(string arguments, CancellationToken cancellationToken)
-        {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = _bbdownPath,
-                Arguments = arguments,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
-            };
 
-            using var process = new Process { StartInfo = startInfo };
-            var output = new StringBuilder();
-            var error = new StringBuilder();
-
-            process.OutputDataReceived += (s, e) => { if (e.Data != null) output.AppendLine(e.Data); };
-            process.ErrorDataReceived += (s, e) => { if (e.Data != null) error.AppendLine(e.Data); };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-
-            await process.WaitForExitAsync(cancellationToken);
-
-            string result = output.ToString();
-            AppendLog(result);
-
-            if (process.ExitCode != 0 && error.Length > 0)
-            {
-                AppendLog($"[stderr] {error}");
-            }
-
-            return result;
-        }
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
@@ -446,32 +356,13 @@ namespace KennDev.VideoTools
 
         private async void BtnLogin_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrEmpty(_bbdownPath))
-            {
-                MessageBox.Show("Không tìm thấy BBDown.exe!", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
-
-            AppendLog("[Đăng nhập] Đang mở cửa sổ đăng nhập...");
-            
-            // Chạy BBDown login trong terminal mới để người dùng có thể quét QR
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = _bbdownPath,
-                Arguments = "login",
-                UseShellExecute = true,
-                CreateNoWindow = false
-            };
-            
-            Process.Start(startInfo);
-            AppendLog("[Đăng nhập] Vui lòng quét mã QR trong cửa sổ terminal để đăng nhập.");
+            MessageBox.Show("Tính năng đăng nhập sẽ được thêm vào sau.\nHiện tại ứng dụng hoạt động mà không cần đăng nhập.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void BtnSettings_Click(object sender, RoutedEventArgs e)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("=== Thông tin BBDown ===");
-            sb.AppendLine($"BBDown Path: {_bbdownPath}");
+            sb.AppendLine("=== Cài đặt Bilibili ===");
             sb.AppendLine($"Thư mục lưu: {TxtSavePath.Text}");
             sb.AppendLine($"Codec: {((System.Windows.Controls.ComboBoxItem)CmbCodec.SelectedItem)?.Content}");
             sb.AppendLine($"Chất lượng: {((System.Windows.Controls.ComboBoxItem)CmbQuality.SelectedItem)?.Content}");
@@ -481,7 +372,7 @@ namespace KennDev.VideoTools
 
         private void BtnClearLog_Click(object sender, RoutedEventArgs e)
         {
-            TxtLog.Text = "[BBDown] Log đã được xóa.";
+            TxtLog.Text = "[Log] Log đã được xóa.";
         }
 
         private void AppendLog(string message)
