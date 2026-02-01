@@ -16,6 +16,7 @@ namespace KennDev.VideoTools.Models
     public class BilibiliDownloadOptions
     {
         public string? VideoCodec { get; set; } = "hevc"; // hevc, avc, av1
+        public int Quality { get; set; } = 0; // 0 = best, 120 = 4K, 116 = 1080p60, 80 = 1080p, 74 = 720p60, 64 = 720p, 32 = 480p, 16 = 360p
         public bool DownloadDanmaku { get; set; } = false;
         public bool DownloadCover { get; set; } = false;
         public bool SkipMux { get; set; } = false;

@@ -1435,6 +1435,13 @@ namespace KennDev.VideoTools
                 // Default to HEVC (H.265), with auto-fallback to AVC/AV1 if not available
                 string codec = "hevc";
 
+                // Lấy quality từ ComboBox
+                int qualityId = 0; // 0 = tốt nhất
+                if (BiliQualityCombo.SelectedItem is ComboBoxItem selectedQuality && selectedQuality.Tag != null)
+                {
+                    qualityId = int.Parse(selectedQuality.Tag.ToString() ?? "0");
+                }
+
                 // Tạo options
                 var options = new BilibiliDownloadOptions
                 {
@@ -1443,6 +1450,9 @@ namespace KennDev.VideoTools
                     DownloadCover = false,
                     SkipMux = false,
                     SkipSubtitle = BiliSkipSubCheck.IsChecked == true,
+
+                    // Quality
+                    Quality = qualityId,
 
                     // Download Modes
                     VideoOnly = BiliModeVideo.IsChecked == true,

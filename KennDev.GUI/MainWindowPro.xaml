@@ -374,12 +374,24 @@
                                 <!-- Advanced Options -->
                                 <Expander Header="⚙️ Nâng cao" Margin="0,15,0,0" Foreground="{StaticResource TextPrimary}">
                                     <StackPanel Margin="0,10,0,0">
+                                        <TextBlock Text="Độ phân giải" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="BiliQualityCombo" Style="{StaticResource ModernComboBox}" Margin="0,0,0,15">
+                                            <ComboBoxItem Content="🎬 Tốt nhất" IsSelected="True" Tag="0"/>
+                                            <ComboBoxItem Content="🌟 4K (2160p)" Tag="120"/>
+                                            <ComboBoxItem Content="📺 1080p 60FPS" Tag="116"/>
+                                            <ComboBoxItem Content="📺 1080p Full HD" Tag="80"/>
+                                            <ComboBoxItem Content="📱 720p 60FPS" Tag="74"/>
+                                            <ComboBoxItem Content="📱 720p HD" Tag="64"/>
+                                            <ComboBoxItem Content="💾 480p SD" Tag="32"/>
+                                            <ComboBoxItem Content="📱 360p" Tag="16"/>
+                                        </ComboBox>
+
                                         <TextBlock Text="Chế độ tải" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,8"/>
                                         <WrapPanel>
-                                            <RadioButton Content="🎬 Tất cả" GroupName="BiliMode" IsChecked="True" Margin="0,0,15,0" x:Name="BiliModeAll"/>
-                                            <RadioButton Content="🎥 Chỉ video" GroupName="BiliMode" Margin="0,0,15,0" x:Name="BiliModeVideo"/>
-                                            <RadioButton Content="🎵 Chỉ audio" GroupName="BiliMode" Margin="0,0,15,0" x:Name="BiliModeAudio"/>
-                                            <RadioButton Content="📄 Chỉ phụ đề" GroupName="BiliMode" x:Name="BiliModeSub"/>
+                                            <RadioButton Content="🎬 Tất cả" GroupName="BiliMode" IsChecked="True" Margin="0,0,15,0" x:Name="BiliModeAll" Foreground="White"/>
+                                            <RadioButton Content="🎥 Chỉ video" GroupName="BiliMode" Margin="0,0,15,0" x:Name="BiliModeVideo" Foreground="White"/>
+                                            <RadioButton Content="🎵 Chỉ audio" GroupName="BiliMode" Margin="0,0,15,0" x:Name="BiliModeAudio" Foreground="White"/>
+                                            <RadioButton Content="📄 Chỉ phụ đề" GroupName="BiliMode" x:Name="BiliModeSub" Foreground="White"/>
                                         </WrapPanel>
 
                                         <TextBlock Text="Chọn phần (VD: 1,2,3 hoặc 3-5)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>

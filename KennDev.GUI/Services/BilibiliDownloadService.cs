@@ -338,13 +338,45 @@ namespace KennDev.VideoTools.Services
                 bool downloadVideo = !options.AudioOnly;
                 bool downloadAudio = !options.VideoOnly;
 
-                // Lấy video track tốt nhất
+                // Lấy video track theo quality
                 Video? selectedVideo = null;
                 if (downloadVideo && parseResult.VideoTracks.Any())
                 {
-                    selectedVideo = parseResult.VideoTracks
-                        .OrderByDescending(v => v.bandwith)
-                        .FirstOrDefault();
+                    if (options.Quality > 0)
+                    {
+                        // Tìm theo quality ID cụ thể
+                        selectedVideo = parseResult.VideoTracks
+                            .Where(v => int.TryParse(v.id, out int vid) && vid == options.Quality)
+                            .OrderByDescending(v => v.bandwith)
+                            .FirstOrDefault();
+                        
+                        // Nếu không tìm thấy quality đã chọn, fallback về quality thấp hơn gần nhất
+                        if (selectedVideo == null)
+                        {
+                            selectedVideo = parseResult.VideoTracks
+                                .Where(v => int.TryParse(v.id, out int vid) && vid <= options.Quality)
+                                .OrderByDescending(v => int.TryParse(v.id, out int vid) ? vid : 0)
+                                .ThenByDescending(v => v.bandwith)
+                                .FirstOrDefault();
+                        }
+                        
+                        // Nếu vẫn không có, lấy tốt nhất
+                        if (selectedVideo == null)
+                        {
+                            selectedVideo = parseResult.VideoTracks
+                                .OrderByDescending(v => v.bandwith)
+                                .FirstOrDefault();
+                        }
+                        
+                        LogMessage?.Invoke(this, $"  [Chất lượng] Đã chọn: {selectedVideo?.dfn ?? "N/A"}");
+                    }
+                    else
+                    {
+                        // Quality = 0: lấy tốt nhất
+                        selectedVideo = parseResult.VideoTracks
+                            .OrderByDescending(v => v.bandwith)
+                            .FirstOrDefault();
+                    }
                 }
 
                 // Lấy audio track tốt nhất
