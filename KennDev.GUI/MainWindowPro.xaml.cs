@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
@@ -18,6 +20,7 @@ namespace KennDev.VideoTools
     {
         private readonly string _basePath;
         private readonly DownloadService _downloadService;
+        private readonly BilibiliDownloadService _bilibiliService;
         private readonly AIService _aiService;
         private readonly VideoEditorService _videoEditor;
         private readonly SmartVideoEditorService _smartEditor;
@@ -49,6 +52,7 @@ namespace KennDev.VideoTools
 
             // Khởi tạo services
             _downloadService = new DownloadService(_basePath);
+            _bilibiliService = new BilibiliDownloadService();
             _aiService = new AIService(_basePath);
             _videoEditor = new VideoEditorService(_basePath);
             _smartEditor = new SmartVideoEditorService(_basePath);
@@ -60,6 +64,12 @@ namespace KennDev.VideoTools
             _downloadService.LogMessage += (s, e) => LogToConsole(e);
             _downloadService.ProgressChanged += DownloadService_ProgressChanged;
             _downloadService.DownloadCompleted += DownloadService_DownloadCompleted;
+
+            _bilibiliService.LogMessage += (s, msg) => Dispatcher.Invoke(() => AppendBiliLog(msg));
+            _bilibiliService.ProgressChanged += (s, progress) => Dispatcher.Invoke(() => 
+            {
+                // Update progress if needed
+            });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
             _aiService.LogMessage += (s, e) => LogToConsole(e);
@@ -1323,6 +1333,164 @@ namespace KennDev.VideoTools
             {
                 CurrentTaskText.Text = message.Length > 80 ? message[..80] + "..." : message;
             });
+        }
+
+        #endregion
+
+        #region 📺 Bilibili Tab Events
+
+        private void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
+        {
+            if (BiliUrlBox.Text == "https://www.bilibili.com/video/BV...")
+                BiliUrlBox.Text = "";
+        }
+
+        private async void BiliParse_Click(object sender, RoutedEventArgs e)
+        {
+            string url = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(url) || url == "https://www.bilibili.com/video/BV...")
+            {
+                MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Đang phân tích...";
+            }
+            
+            AppendBiliLog($"[Phân tích] URL: {url}");
+
+            try
+            {
+                var videoInfo = await _bilibiliService.GetVideoInfoAsync(url);
+                
+                BiliVideoInfoPanel.Visibility = Visibility.Visible;
+                AppendBiliLog($"[✓] {videoInfo.Title}");
+                AppendBiliLog($"    👤 {videoInfo.Author} | 📅 {videoInfo.PublishDate:yyyy-MM-dd}");
+                AppendBiliLog($"    ⏱️ {videoInfo.Duration} | 📑 {videoInfo.PageCount} phần");
+            }
+            catch (Exception ex)
+            {
+                AppendBiliLog($"[Lỗi] {ex.Message}");
+                MessageBox.Show($"Lỗi phân tích video:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                BiliVideoInfoPanel.Visibility = Visibility.Collapsed;
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "🔍 Phân tích";
+                }
+            }
+        }
+
+        private void BiliBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VistaFolderBrowserDialog
+            {
+                Description = "Chọn thư mục lưu video",
+                UseDescriptionForTitle = true
+            };
+            
+            if (!string.IsNullOrEmpty(BiliSavePathBox.Text) && Directory.Exists(BiliSavePathBox.Text))
+                dialog.SelectedPath = BiliSavePathBox.Text;
+
+            if (dialog.ShowDialog() == true)
+            {
+                BiliSavePathBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private async void BiliDownload_Click(object sender, RoutedEventArgs e)
+        {
+            string url = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(url) || url == "https://www.bilibili.com/video/BV...")
+            {
+                MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⬇️ ĐANG TẢI...";
+            }
+
+            AppendBiliLog($"[Tải xuống] Bắt đầu: {url}");
+
+            try
+            {
+                // Xác định codec
+                string codec = "hevc";
+                if (BiliCodecBox.SelectedIndex == 1)
+                    codec = "avc";
+                else if (BiliCodecBox.SelectedIndex == 2)
+                    codec = "av1";
+
+                // Tạo options
+                var options = new BilibiliDownloadOptions
+                {
+                    VideoCodec = codec,
+                    DownloadDanmaku = false,
+                    DownloadCover = false,
+                    SkipMux = BiliSkipMuxCheck.IsChecked == true,
+                    SkipSubtitle = BiliSkipSubCheck.IsChecked == true,
+
+                    // Download Modes
+                    VideoOnly = BiliModeVideo.IsChecked == true,
+                    AudioOnly = BiliModeAudio.IsChecked == true,
+                    SubtitleOnly = BiliModeSub.IsChecked == true,
+
+                    // Page Selection
+                    SelectPage = string.IsNullOrWhiteSpace(BiliSelectPageBox.Text) ? null : BiliSelectPageBox.Text.Trim(),
+
+                    // Info Mode
+                    OnlyShowInfo = BiliInfoOnlyCheck.IsChecked == true,
+
+                    // Authentication
+                    Cookie = string.IsNullOrWhiteSpace(BiliCookieBox.Text) ? null : BiliCookieBox.Text.Trim(),
+
+                    // API Mode
+                    UseIntlApi = BiliIntlApiCheck.IsChecked == true
+                };
+
+                string savePath = BiliSavePathBox.Text.Trim();
+                if (string.IsNullOrEmpty(savePath))
+                {
+                    savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Bilibili");
+                    Directory.CreateDirectory(savePath);
+                }
+
+                await _bilibiliService.DownloadAsync(url, savePath, options, CancellationToken.None);
+                
+                AppendBiliLog("[✓] Hoàn tất!");
+                MessageBox.Show($"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}", 
+                    "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                AppendBiliLog($"[Lỗi] {ex.Message}");
+                MessageBox.Show($"Lỗi tải xuống:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "⬇️ Bắt đầu tải xuống";
+                }
+            }
+        }
+
+        private void AppendBiliLog(string message)
+        {
+            BiliLogBox.Text += $"{DateTime.Now:HH:mm:ss} {message}\n";
+            BiliLogScroll.ScrollToEnd();
         }
 
         #endregion

@@ -320,6 +320,115 @@
         <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="20,10">
             
             <!-- ═══════════════════════════════════════════════════════════════ -->
+            <!-- TAB BILI: BILIBILI - Tải video Bilibili trực tiếp -->
+            <!-- ═══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="📺 Bilibili" Style="{StaticResource ModernTabItem}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,15,30,30">
+                        <!-- URL Input -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="📎 Nhập URL video Bilibili" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                                <Grid Margin="0,15,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="140"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="BiliUrlBox" Style="{StaticResource ModernTextBox}" 
+                                            Text="https://www.bilibili.com/video/BV..." GotFocus="BiliUrl_GotFocus"/>
+                                    <Button Grid.Column="1" Content="🔍 Phân tích" Style="{StaticResource PrimaryButton}"
+                                            Margin="10,0,0,0" Click="BiliParse_Click"/>
+                                </Grid>
+                                <TextBlock Text="Hỗ trợ: bv/av/ep/ss/medialist..." Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Video Info (Hidden by default) -->
+                        <Border Style="{StaticResource Card}" Margin="0,15,0,0" x:Name="BiliVideoInfoPanel" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="BiliVideoTitle" Text="Ti" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                                <TextBlock x:Name="BiliVideoDesc" Text="Mô tả..." Foreground="{StaticResource TextSecondary}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Download Options -->
+                        <Border Style="{StaticResource Card}" Margin="0,15,0,0">
+                            <StackPanel>
+                                <TextBlock Text="⚙️ Tùy chọn tải xuống" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,15"/>
+                                
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Codec" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="BiliCodecBox" Style="{StaticResource ModernComboBox}">
+                                            <ComboBoxItem Content="HEVC (H.265)" IsSelected="True"/>
+                                            <ComboBoxItem Content="AVC (H.264)"/>
+                                            <ComboBoxItem Content="AV1"/>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Margin="10,0">
+                                        <TextBlock Text="Thư mục lưu" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                        <Grid>
+                                            <TextBox x:Name="BiliSavePathBox" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                                            <Button Content="📁" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                                   Style="{StaticResource SecondaryButton}" Padding="8,5" Click="BiliBrowse_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Margin="10,0,0,0">
+                                        <TextBlock Text="Tùy chọn" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,8"/>
+                                        <CheckBox Content="Bỏ qua phụ đề" Style="{StaticResource ModernCheckBox}" x:Name="BiliSkipSubCheck" Margin="0,0,0,4"/>
+                                        <CheckBox Content="Bỏ qua ghép file" Style="{StaticResource ModernCheckBox}" x:Name="BiliSkipMuxCheck" Margin="0,0,0,4"/>
+                                        <CheckBox Content="API Quốc tế" Style="{StaticResource ModernCheckBox}" x:Name="BiliIntlApiCheck"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Advanced Options -->
+                                <Expander Header="⚙️ Nâng cao" Margin="0,15,0,0" Foreground="{StaticResource TextPrimary}">
+                                    <StackPanel Margin="0,10,0,0">
+                                        <TextBlock Text="Chế độ tải" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,8"/>
+                                        <WrapPanel>
+                                            <RadioButton Content="🎬 Tất cả" GroupName="BiliMode" Style="{StaticResource ModernRadioButton}" IsChecked="True" Margin="0,0,15,0" x:Name="BiliModeAll"/>
+                                            <RadioButton Content="🎥 Chỉ video" GroupName="BiliMode" Style="{StaticResource ModernRadioButton}" Margin="0,0,15,0" x:Name="BiliModeVideo"/>
+                                            <RadioButton Content="🎵 Chỉ audio" GroupName="BiliMode" Style="{StaticResource ModernRadioButton}" Margin="0,0,15,0" x:Name="BiliModeAudio"/>
+                                            <RadioButton Content="📄 Chỉ phụ đề" GroupName="BiliMode" Style="{StaticResource ModernRadioButton}" x:Name="BiliModeSub"/>
+                                        </WrapPanel>
+
+                                        <TextBlock Text="Chọn phần (VD: 1,2,3 hoặc 3-5)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                                        <TextBox x:Name="BiliSelectPageBox" Style="{StaticResource ModernTextBox}"/>
+
+                                        <CheckBox Content="ℹ️ Chỉ xem thông tin (không tải)" Style="{StaticResource ModernCheckBox}" Margin="0,10,0,0" x:Name="BiliInfoOnlyCheck"/>
+
+                                        <TextBlock Text="Cookie (cho VIP)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                                        <TextBox x:Name="BiliCookieBox" Style="{StaticResource ModernTextBox}"/>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Download Button -->
+                        <Button Content="⬇️ TẢI NGAY" Style="{StaticResource PrimaryButton}" FontSize="16" Height="50" Margin="0,15,0,0" Click="BiliDownload_Click"/>
+
+                        <!-- Log -->
+                        <Border Style="{StaticResource Card}" Margin="0,15,0,0">
+                            <StackPanel>
+                                <TextBlock Text="📋 Nhật ký" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                                <ScrollViewer x:Name="BiliLogScroll" Height="150" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                                    <TextBlock x:Name="BiliLogBox" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ═══════════════════════════════════════════════════════════════ -->
             <!-- TAB 0: HUNTER (SĂN MỒI) - NEW! -->
             <!-- ═══════════════════════════════════════════════════════════════ -->
             <TabItem Header="🎯 Săn Video" Style="{StaticResource ModernTabItem}">
