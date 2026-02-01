@@ -321,7 +321,22 @@ namespace KennDev.VideoTools.Services
             }
 
             // Sanitize filename
-            string safeTitle = SanitizeFileName($"{videoTitle} - P{page.index} {page.title}");
+            string safeTitle;
+            if (!string.IsNullOrWhiteSpace(options.CustomFileName))
+            {
+                // Sử dụng tên tùy chỉnh
+                safeTitle = SanitizeFileName(options.CustomFileName);
+                // Nếu có nhiều phần, thêm index
+                if (page.index > 1 || !string.IsNullOrEmpty(page.title))
+                {
+                    safeTitle = SanitizeFileName($"{options.CustomFileName} - P{page.index}");
+                }
+            }
+            else
+            {
+                // Sử dụng tên gốc
+                safeTitle = SanitizeFileName($"{videoTitle} - P{page.index} {page.title}");
+            }
             string outputPath = Path.Combine(savePath, $"{safeTitle}.mp4");
 
             try

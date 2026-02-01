@@ -371,6 +371,11 @@
                                     </Grid>
                                 </StackPanel>
 
+                                <StackPanel Margin="0,15,0,0">
+                                    <TextBlock Text="Tên file (tùy chọn, bỏ trống để dùng tên gốc)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="BiliCustomNameBox" Style="{StaticResource ModernTextBox}" />
+                                </StackPanel>
+
                                 <!-- Advanced Options -->
                                 <Expander Header="⚙️ Nâng cao" Margin="0,15,0,0" Foreground="{StaticResource TextPrimary}">
                                     <StackPanel Margin="0,10,0,0">

@@ -22,6 +22,9 @@ namespace KennDev.VideoTools.Models
         public bool SkipMux { get; set; } = false;
         public bool SkipSubtitle { get; set; } = false; // CLI-style: default downloads subtitle
 
+        // Custom filename
+        public string? CustomFileName { get; set; } = null;
+
         // Phase 1: Download Modes
         public bool VideoOnly { get; set; } = false;
         public bool AudioOnly { get; set; } = false;

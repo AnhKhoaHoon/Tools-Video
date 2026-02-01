@@ -1454,6 +1454,9 @@ namespace KennDev.VideoTools
                     // Quality
                     Quality = qualityId,
 
+                    // Custom filename
+                    CustomFileName = string.IsNullOrWhiteSpace(BiliCustomNameBox.Text) ? null : BiliCustomNameBox.Text.Trim(),
+
                     // Download Modes
                     VideoOnly = BiliModeVideo.IsChecked == true,
                     AudioOnly = BiliModeAudio.IsChecked == true,
