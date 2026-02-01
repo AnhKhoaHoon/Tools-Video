@@ -361,7 +361,7 @@ namespace KennDev.VideoTools.Services
                 {
                     videoPath = Path.Combine(tempDir, $"{page.aid}.{page.cid}.P{page.index}.mp4.m4s");
                     LogMessage?.Invoke(this, $"  [Video] {selectedVideo.dfn} - {selectedVideo.codecs}");
-                    await DownloadFileAsync(selectedVideo.baseUrl, videoPath, cancellationToken);
+                    await DownloadFileAsync(selectedVideo.baseUrl, videoPath, "Video", cancellationToken);
                 }
 
                 // Download audio
@@ -369,7 +369,7 @@ namespace KennDev.VideoTools.Services
                 {
                     audioPath = Path.Combine(tempDir, $"{page.aid}.{page.cid}.P{page.index}.m4a.m4s");
                     LogMessage?.Invoke(this, $"  [Audio] {selectedAudio.codecs} - {selectedAudio.bandwith} kbps");
-                    await DownloadFileAsync(selectedAudio.baseUrl, audioPath, cancellationToken);
+                    await DownloadFileAsync(selectedAudio.baseUrl, audioPath, "Audio", cancellationToken);
                 }
 
                 // Phase 1: Handle VideoOnly/AudioOnly modes - keep files separate
@@ -426,7 +426,7 @@ namespace KennDev.VideoTools.Services
             }
         }
 
-        private async Task DownloadFileAsync(string url, string filePath, CancellationToken cancellationToken)
+        private async Task DownloadFileAsync(string url, string filePath, string fileType, CancellationToken cancellationToken)
         {
             using var client = new System.Net.Http.HttpClient();
             client.Timeout = TimeSpan.FromMinutes(30);
@@ -446,26 +446,41 @@ namespace KennDev.VideoTools.Services
             var buffer = new byte[8192];
             long totalRead = 0;
             int bytesRead;
+            var lastProgressReport = DateTime.MinValue;
 
             while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                
                 await fileStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
                 totalRead += bytesRead;
 
                 if (totalBytes.HasValue && totalBytes > 0)
                 {
                     double progress = (double)totalRead / totalBytes.Value * 100;
-                    // Report progress less frequently to avoid UI spam
-                    if (totalRead % (1024 * 1024) == 0) // Every 1MB
+                    
+                    // Report progress every 0.5 second to avoid UI spam
+                    var now = DateTime.Now;
+                    if ((now - lastProgressReport).TotalMilliseconds > 500)
                     {
-                        LogMessage?.Invoke(this, $"    {FormatFileSize(totalRead)} / {FormatFileSize(totalBytes.Value)} ({progress:F1}%)");
+                        ProgressChanged?.Invoke(this, progress);
+                        LogMessage?.Invoke(this, $"    [{fileType}] {FormatFileSize(totalRead)} / {FormatFileSize(totalBytes.Value)} ({progress:F1}%)");
+                        lastProgressReport = now;
                     }
                 }
+            }
+            
+            // Report 100% when complete
+            if (totalBytes.HasValue && totalBytes > 0)
+            {
+                ProgressChanged?.Invoke(this, 100);
             }
         }
 
         private async Task MuxVideoAudioAsync(string videoPath, string audioPath, string outputPath, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            
             // Tìm ffmpeg
             string ffmpegPath = FindFFmpeg();
             if (string.IsNullOrEmpty(ffmpegPath))
@@ -504,8 +519,21 @@ namespace KennDev.VideoTools.Services
                 }
             }, cancellationToken);
 
-            await process.WaitForExitAsync(cancellationToken);
-            await outputTask;
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
+                await outputTask;
+            }
+            catch (OperationCanceledException)
+            {
+                // Kill FFmpeg process khi cancel
+                if (!process.HasExited)
+                {
+                    process.Kill(true);
+                    LogMessage?.Invoke(this, "  [✗] Đã hủy FFmpeg");
+                }
+                throw;
+            }
 
             if (process.ExitCode != 0)
             {

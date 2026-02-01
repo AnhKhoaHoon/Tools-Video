@@ -36,6 +36,7 @@ namespace KennDev.VideoTools
         private bool _isDraggingSlider;
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
+        private CancellationTokenSource? _bilibiliCancellationTokenSource;
 
         public ObservableCollection<DownloadQueueItem> DownloadQueue { get; } = new();
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
@@ -68,7 +69,8 @@ namespace KennDev.VideoTools
             _bilibiliService.LogMessage += (s, msg) => Dispatcher.Invoke(() => AppendBiliLog(msg));
             _bilibiliService.ProgressChanged += (s, progress) => Dispatcher.Invoke(() => 
             {
-                // Update progress if needed
+                BiliProgressBar.Value = progress;
+                BiliProgressText.Text = $"{progress:F1}%";
             });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
@@ -1360,21 +1362,20 @@ namespace KennDev.VideoTools
                 btn.IsEnabled = false;
                 btn.Content = "⏳ Đang phân tích...";
             }
-            
-            AppendBiliLog($"[Phân tích] URL: {url}");
 
             try
             {
                 var videoInfo = await _bilibiliService.GetVideoInfoAsync(url);
                 
                 BiliVideoInfoPanel.Visibility = Visibility.Visible;
-                AppendBiliLog($"[✓] {videoInfo.Title}");
-                AppendBiliLog($"    👤 {videoInfo.Author} | 📅 {videoInfo.PublishDate:yyyy-MM-dd}");
-                AppendBiliLog($"    ⏱️ {videoInfo.Duration} | 📑 {videoInfo.PageCount} phần");
+                BiliVideoTitle.Text = videoInfo.Title;
+                BiliVideoAuthor.Text = $"👤 {videoInfo.Author}";
+                BiliVideoDate.Text = $"📅 {videoInfo.PublishDate:yyyy-MM-dd}";
+                BiliVideoDuration.Text = $"⏱️ {videoInfo.Duration}";
+                BiliVideoPages.Text = $"📑 {videoInfo.PageCount} phần";
             }
             catch (Exception ex)
             {
-                AppendBiliLog($"[Lỗi] {ex.Message}");
                 MessageBox.Show($"Lỗi phân tích video:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
                 BiliVideoInfoPanel.Visibility = Visibility.Collapsed;
             }
@@ -1421,16 +1422,18 @@ namespace KennDev.VideoTools
                 btn.Content = "⬇️ ĐANG TẢI...";
             }
 
-            AppendBiliLog($"[Tải xuống] Bắt đầu: {url}");
+            // Tạo CancellationTokenSource mới
+            _bilibiliCancellationTokenSource = new CancellationTokenSource();
+
+            BiliProgressPanel.Visibility = Visibility.Visible;
+            BiliProgressBar.Value = 0;
+            BiliProgressText.Text = "0%";
+            BiliCancelButton.IsEnabled = true;
 
             try
             {
-                // Xác định codec
+                // Default to HEVC (H.265), with auto-fallback to AVC/AV1 if not available
                 string codec = "hevc";
-                if (BiliCodecBox.SelectedIndex == 1)
-                    codec = "avc";
-                else if (BiliCodecBox.SelectedIndex == 2)
-                    codec = "av1";
 
                 // Tạo options
                 var options = new BilibiliDownloadOptions
@@ -1438,7 +1441,7 @@ namespace KennDev.VideoTools
                     VideoCodec = codec,
                     DownloadDanmaku = false,
                     DownloadCover = false,
-                    SkipMux = BiliSkipMuxCheck.IsChecked == true,
+                    SkipMux = false,
                     SkipSubtitle = BiliSkipSubCheck.IsChecked == true,
 
                     // Download Modes
@@ -1449,21 +1452,12 @@ namespace KennDev.VideoTools
                     // Page Selection
                     SelectPage = string.IsNullOrWhiteSpace(BiliSelectPageBox.Text) ? null : BiliSelectPageBox.Text.Trim(),
 
-                    // Info Mode
-                    OnlyShowInfo = BiliInfoOnlyCheck.IsChecked == true,
-
                     // Authentication
                     Cookie = string.IsNullOrWhiteSpace(BiliCookieBox.Text) ? null : BiliCookieBox.Text.Trim(),
 
                     // API Mode
                     UseIntlApi = BiliIntlApiCheck.IsChecked == true
                 };
-
-                AppendBiliLog($"[⚙️ Cấu hình] Codec: {codec}, SkipSubtitle: {options.SkipSubtitle}, SkipMux: {options.SkipMux}");
-                if (options.VideoOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải video");
-                else if (options.AudioOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải audio");
-                else if (options.SubtitleOnly) AppendBiliLog("[⚙️ Chế độ] Chỉ tải phụ đề");
-                else AppendBiliLog("[⚙️ Chế độ] Tải đầy đủ (video + audio + phụ đề)");
 
                 string savePath = BiliSavePathBox.Text.Trim();
                 if (string.IsNullOrEmpty(savePath))
@@ -1472,19 +1466,32 @@ namespace KennDev.VideoTools
                     Directory.CreateDirectory(savePath);
                 }
 
-                await _bilibiliService.DownloadAsync(url, savePath, options, CancellationToken.None);
+                await _bilibiliService.DownloadAsync(url, savePath, options, _bilibiliCancellationTokenSource.Token);
                 
-                AppendBiliLog("[✓] Hoàn tất!");
-                MessageBox.Show($"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}", 
-                    "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Kiểm tra xem có bị hủy không
+                if (!_bilibiliCancellationTokenSource.Token.IsCancellationRequested)
+                {
+                    BiliProgressBar.Value = 100;
+                    BiliProgressText.Text = "100% - Hoàn tất!";
+                    MessageBox.Show($"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}", 
+                        "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Đã xử lý trong BiliCancel_Click, không cần làm gì thêm
             }
             catch (Exception ex)
             {
-                AppendBiliLog($"[Lỗi] {ex.Message}");
+                BiliProgressPanel.Visibility = Visibility.Collapsed;
                 MessageBox.Show($"Lỗi tải xuống:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
+                BiliCancelButton.IsEnabled = false;
+                _bilibiliCancellationTokenSource?.Dispose();
+                _bilibiliCancellationTokenSource = null;
+                
                 if (btn != null)
                 {
                     btn.IsEnabled = true;
@@ -1493,10 +1500,23 @@ namespace KennDev.VideoTools
             }
         }
 
+        private void BiliCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_bilibiliCancellationTokenSource != null && !_bilibiliCancellationTokenSource.IsCancellationRequested)
+            {
+                _bilibiliCancellationTokenSource.Cancel();
+                
+                // Ẩn progress panel ngay lập tức
+                BiliProgressPanel.Visibility = Visibility.Collapsed;
+                
+                // Hiện thông báo đã hủy
+                MessageBox.Show("Đã hủy tải xuống!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void AppendBiliLog(string message)
         {
-            BiliLogBox.Text += $"{DateTime.Now:HH:mm:ss} {message}\n";
-            BiliLogScroll.ScrollToEnd();
+            // No-op: log removed from UI
         }
 
         #endregion
