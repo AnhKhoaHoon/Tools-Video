@@ -215,8 +215,8 @@ namespace KennDev.VideoTools.Services
                         // Download page
                         await DownloadPageAsync(parseResult, savePath, vInfo.Title, page, options, cancellationToken);
 
-                        // Download subtitles if requested (and not in subtitle-only mode)
-                        if (options.DownloadSubtitle && !options.SubtitleOnly)
+                        // Download subtitles (default, unless skipped or in subtitle-only mode)
+                        if (!options.SkipSubtitle && !options.SubtitleOnly)
                         {
                             await DownloadSubtitlesAsync(page.aid, page.cid, page.epid, page.index, savePath, cancellationToken);
                         }

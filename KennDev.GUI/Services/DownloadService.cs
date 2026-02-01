@@ -173,7 +173,7 @@ namespace KennDev.VideoTools.Services
             {
                 VideoCodec = task.Options.PreferredCodec ?? "hevc",
                 DownloadDanmaku = false,
-                DownloadSubtitle = task.Options.DownloadSubtitles,
+                SkipSubtitle = !task.Options.DownloadSubtitles, // Invert logic
                 DownloadCover = task.Options.DownloadThumbnail,
                 SkipMux = false
             };

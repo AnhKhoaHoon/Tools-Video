@@ -211,9 +211,9 @@ namespace KennDev.VideoTools
             {
                 VideoCodec = codec,
                 DownloadDanmaku = ChkDanmaku.IsChecked == true,
-                DownloadSubtitle = ChkSubtitle.IsChecked == true,
                 DownloadCover = ChkCover.IsChecked == true,
                 SkipMux = ChkSkipMux.IsChecked == true,
+                SkipSubtitle = ChkSkipSubtitle.IsChecked == true,
 
                 // Phase 1: Download Modes
                 VideoOnly = RbVideoOnly.IsChecked == true,

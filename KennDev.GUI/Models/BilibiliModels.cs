@@ -17,9 +17,9 @@ namespace KennDev.VideoTools.Models
     {
         public string? VideoCodec { get; set; } = "hevc"; // hevc, avc, av1
         public bool DownloadDanmaku { get; set; } = false;
-        public bool DownloadSubtitle { get; set; } = false;
         public bool DownloadCover { get; set; } = false;
         public bool SkipMux { get; set; } = false;
+        public bool SkipSubtitle { get; set; } = false; // CLI-style: default downloads subtitle
 
         // Phase 1: Download Modes
         public bool VideoOnly { get; set; } = false;

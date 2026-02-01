@@ -195,7 +195,7 @@
                             <StackPanel Grid.Column="2" Margin="15,0,0,0">
                                 <TextBlock Text="Tùy chọn khác" FontSize="13" Margin="0,0,0,12" Foreground="{StaticResource TextSecondaryBrush}"/>
                                 <CheckBox x:Name="ChkDanmaku" Content="📝 Tải danmaku" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
-                                <CheckBox x:Name="ChkSubtitle" Content="📄 Tải phụ đề" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
+                                <CheckBox x:Name="ChkSkipSubtitle" Content="⏭️ Bỏ qua phụ đề" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
                                 <CheckBox x:Name="ChkCover" Content="🖼️ Tải ảnh bìa" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
                                 <CheckBox x:Name="ChkSkipMux" Content="⏭️ Bỏ qua ghép file" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,0,0,10"/>
                                 <CheckBox x:Name="ChkUseIntlApi" Content="🌏 API Quốc tế" Style="{StaticResource ModernCheckBoxStyle}"/>
