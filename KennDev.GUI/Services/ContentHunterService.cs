@@ -375,36 +375,54 @@ namespace KennDev.VideoTools.Services
 
             try
             {
-                // Sử dụng yt-dlp với hashtag URL (phương pháp ổn định nhất)
-                // TikTok search page không hoạt động tốt với yt-dlp
-                var searchUrls = new[]
+                // Phương pháp 1: Thử search URL trực tiếp
+                try
                 {
-                    $"https://www.tiktok.com/tag/{HttpUtility.UrlEncode(keyword.Replace(" ", ""))}"
-                };
-
-                foreach (var url in searchUrls)
-                {
-                    try
+                    LogMessage?.Invoke(this, $"[TikTok] ⚡ Thử search URL...");
+                    var searchUrl = $"https://www.tiktok.com/search?q={HttpUtility.UrlEncode(keyword)}";
+                    var result = await RunYtDlpExtractAsync(searchUrl, "TikTok", options.MaxResults);
+                    
+                    foreach (var video in result)
                     {
-                        LogMessage?.Invoke(this, $"[TikTok] 🔄 Đang crawl hashtag: #{keyword.Replace(" ", "")}...");
-                        var result = await RunYtDlpExtractAsync(url, "TikTok", options.MaxResults);
-                        
-                        foreach (var video in result)
+                        if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
                         {
-                            if (video.ViewCount >= options.MinViews)
+                            video.ViralScore = CalculateViralScore(video);
+                            if (!videos.Any(v => v.VideoId == video.VideoId))
                             {
-                                video.ViralScore = CalculateViralScore(video);
-                                if (!videos.Any(v => v.VideoId == video.VideoId))
-                                {
-                                    videos.Add(video);
-                                }
+                                videos.Add(video);
                             }
                         }
                     }
-                    catch { }
+                    
+                    if (videos.Count > 0)
+                    {
+                        LogMessage?.Invoke(this, $"[TikTok] ✓ Search URL tìm thấy {videos.Count} video");
+                        return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogMessage?.Invoke(this, $"[TikTok] ⚠️ Search URL failed: {ex.Message}");
                 }
 
-                LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video");
+                // Phương pháp 2: Hashtag (fallback)
+                LogMessage?.Invoke(this, $"[TikTok] 🔄 Thử hashtag #{keyword.Replace(" ", "")}...");
+                var hashtagUrl = $"https://www.tiktok.com/tag/{HttpUtility.UrlEncode(keyword.Replace(" ", ""))}";
+                var hashtagResult = await RunYtDlpExtractAsync(hashtagUrl, "TikTok", options.MaxResults);
+                
+                foreach (var video in hashtagResult)
+                {
+                    if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
+                    {
+                        video.ViralScore = CalculateViralScore(video);
+                        if (!videos.Any(v => v.VideoId == video.VideoId))
+                        {
+                            videos.Add(video);
+                        }
+                    }
+                }
+
+                LogMessage?.Invoke(this, $"[TikTok] ✓ Tổng cộng tìm thấy {videos.Count} video");
             }
             catch (Exception ex)
             {
@@ -761,20 +779,111 @@ namespace KennDev.VideoTools.Services
 
             try
             {
-                LogMessage?.Invoke(this, $"[Douyin] 🔄 Đang crawl với keyword: {keyword}");
+                LogMessage?.Invoke(this, $"[Douyin] 🔄 Đang tìm kiếm: {keyword}");
 
-                // Thử dùng yt-dlp với douyin search URL
+                // Thử phương pháp 1: Dùng douyinsearch (giống bilisearch)
+                try
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ⚡ Thử douyinsearch extractor...");
+                    var searchQuery = $"douyinsearch{maxItems}:{keyword}";
+                    
+                    var args = $"\"{searchQuery}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
+                               $"--user-agent \"{UserAgents[2]}\" " +
+                               "--socket-timeout 45 --retries 3";
+
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = _ytDlpPath,
+                        Arguments = args,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8
+                    };
+
+                    using var process = new Process { StartInfo = psi };
+                    var output = new StringBuilder();
+                    var errors = new StringBuilder();
+
+                    process.OutputDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data)) output.AppendLine(e.Data);
+                    };
+                    
+                    process.ErrorDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data)) errors.AppendLine(e.Data);
+                    };
+
+                    process.Start();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    
+                    var completed = await Task.Run(() => process.WaitForExit(60000));
+                    if (!completed) 
+                    {
+                        process.Kill();
+                        LogMessage?.Invoke(this, "[Douyin] ⏱️ Timeout");
+                    }
+
+                    var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var line in lines)
+                    {
+                        if (!line.TrimStart().StartsWith("{")) continue;
+                        try
+                        {
+                            var json = JsonDocument.Parse(line);
+                            var root = json.RootElement;
+
+                            videos.Add(new HuntedVideo
+                            {
+                                Platform = "Douyin",
+                                VideoId = GetSafeString(root, "id"),
+                                Title = GetSafeString(root, "title") ?? GetSafeString(root, "description") ?? "Untitled",
+                                Author = GetSafeString(root, "uploader") ?? GetSafeString(root, "channel") ?? "Unknown",
+                                ViewCount = GetSafeLong(root, "view_count"),
+                                LikeCount = GetSafeLong(root, "like_count"),
+                                Duration = TimeSpan.FromSeconds(GetSafeDouble(root, "duration")),
+                                ThumbnailUrl = GetSafeString(root, "thumbnail"),
+                                VideoUrl = GetSafeString(root, "webpage_url") ?? GetSafeString(root, "url")
+                            });
+                        }
+                        catch { }
+                    }
+                    
+                    if (videos.Count > 0)
+                    {
+                        LogMessage?.Invoke(this, $"[Douyin] ✓ douyinsearch tìm thấy {videos.Count} video");
+                        return videos;
+                    }
+                    else
+                    {
+                        var errorMsg = errors.ToString();
+                        if (!string.IsNullOrEmpty(errorMsg))
+                        {
+                            LogMessage?.Invoke(this, $"[Douyin] ⚠️ douyinsearch error: {errorMsg.Substring(0, Math.Min(200, errorMsg.Length))}");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ⚠️ douyinsearch failed: {ex.Message}");
+                }
+
+                // Fallback: Thử search URL trực tiếp
+                LogMessage?.Invoke(this, $"[Douyin] 🔄 Thử phương pháp dự phòng (search URL)...");
                 var searchUrl = $"https://www.douyin.com/search/{HttpUtility.UrlEncode(keyword)}";
                 
-                var args = $"\"{searchUrl}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
+                var args2 = $"\"{searchUrl}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
                            $"--playlist-end {maxItems} " +
                            $"--user-agent \"{UserAgents[2]}\" " +
                            "--socket-timeout 45 --retries 3";
 
-                var psi = new ProcessStartInfo
+                var psi2 = new ProcessStartInfo
                 {
                     FileName = _ytDlpPath,
-                    Arguments = args,
+                    Arguments = args2,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,
@@ -782,22 +891,22 @@ namespace KennDev.VideoTools.Services
                     StandardOutputEncoding = Encoding.UTF8
                 };
 
-                using var process = new Process { StartInfo = psi };
-                var output = new StringBuilder();
+                using var process2 = new Process { StartInfo = psi2 };
+                var output2 = new StringBuilder();
 
-                process.OutputDataReceived += (s, e) =>
+                process2.OutputDataReceived += (s, e) =>
                 {
-                    if (!string.IsNullOrEmpty(e.Data)) output.AppendLine(e.Data);
+                    if (!string.IsNullOrEmpty(e.Data)) output2.AppendLine(e.Data);
                 };
 
-                process.Start();
-                process.BeginOutputReadLine();
+                process2.Start();
+                process2.BeginOutputReadLine();
                 
-                var completed = await Task.Run(() => process.WaitForExit(60000));
-                if (!completed) process.Kill();
+                var completed2 = await Task.Run(() => process2.WaitForExit(60000));
+                if (!completed2) process2.Kill();
 
-                var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines)
+                var lines2 = output2.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var line in lines2)
                 {
                     if (!line.TrimStart().StartsWith("{")) continue;
                     try
@@ -809,19 +918,19 @@ namespace KennDev.VideoTools.Services
                         {
                             Platform = "Douyin",
                             VideoId = GetSafeString(root, "id"),
-                            Title = GetSafeString(root, "title"),
-                            Author = GetSafeString(root, "uploader"),
+                            Title = GetSafeString(root, "title") ?? GetSafeString(root, "description") ?? "Untitled",
+                            Author = GetSafeString(root, "uploader") ?? GetSafeString(root, "channel") ?? "Unknown",
                             ViewCount = GetSafeLong(root, "view_count"),
                             LikeCount = GetSafeLong(root, "like_count"),
                             Duration = TimeSpan.FromSeconds(GetSafeDouble(root, "duration")),
                             ThumbnailUrl = GetSafeString(root, "thumbnail"),
-                            VideoUrl = GetSafeString(root, "webpage_url")
+                            VideoUrl = GetSafeString(root, "webpage_url") ?? GetSafeString(root, "url")
                         });
                     }
                     catch { }
                 }
 
-                LogMessage?.Invoke(this, $"[Douyin] 📦 Crawl được {videos.Count} video");
+                LogMessage?.Invoke(this, $"[Douyin] 📦 Tổng cộng tìm được {videos.Count} video");
             }
             catch (Exception ex)
             {
