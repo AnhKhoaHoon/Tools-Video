@@ -387,11 +387,26 @@ namespace KennDev.VideoTools
             PreviewDescription.Text = video.Description ?? "";
             HunterStatusText.Text = $"⏳ Đang tải: {video.Title}...";
             
-            // Quick stop previous player
+            // Stop both players immediately to prevent dual playback
+            // 1. Stop MediaElement (YouTube)
             if (VideoPreviewPlayer.Source != null)
             {
                 VideoPreviewPlayer.Stop();
                 VideoPreviewPlayer.Source = null;
+            }
+            
+            // 2. Stop WebView2 (Bilibili/others) - navigate to blank to stop playback
+            if (VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    // Navigate to blank page immediately to stop any playing video
+                    VideoPreviewBrowser.NavigateToString(@"
+                        <!DOCTYPE html>
+                        <html><head><meta charset='utf-8'></head>
+                        <body style='background:#000;'></body></html>");
+                }
+                catch { }
             }
             
             try
