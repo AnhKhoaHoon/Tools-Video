@@ -2090,7 +2090,7 @@
                     </TextBlock>
                     <TextBlock Text=" &amp; " Foreground="{StaticResource TextSecondary}" FontSize="11"/>
                     <TextBlock>
-                        <Hyperlink NavigateUri="https://github.com/ThanhTrungDev" RequestNavigate="Hyperlink_RequestNavigate" 
+                        <Hyperlink NavigateUri="https://github.com/ThanhTrunggDev" RequestNavigate="Hyperlink_RequestNavigate" 
                                    TextDecorations="None" Foreground="{StaticResource AccentBlueBrush}">
                             <Run Text="ThanhTrungDev" FontSize="11" FontWeight="SemiBold"/>
                         </Hyperlink>
