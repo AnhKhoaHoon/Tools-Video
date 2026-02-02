@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
 
@@ -18,6 +21,7 @@ namespace KennDev.VideoTools
     {
         private readonly string _basePath;
         private readonly DownloadService _downloadService;
+        private readonly BilibiliDownloadService _bilibiliService;
         private readonly AIService _aiService;
         private readonly VideoEditorService _videoEditor;
         private readonly SmartVideoEditorService _smartEditor;
@@ -33,6 +37,10 @@ namespace KennDev.VideoTools
         private bool _isDraggingSlider;
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
+        private CancellationTokenSource? _bilibiliCancellationTokenSource;
+        private CancellationTokenSource? _youtubeCancellationTokenSource;
+        private int _currentVideoIndex = 0;
+        private int _totalVideos = 1;
 
         public ObservableCollection<DownloadQueueItem> DownloadQueue { get; } = new();
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
@@ -49,6 +57,7 @@ namespace KennDev.VideoTools
 
             // Khởi tạo services
             _downloadService = new DownloadService(_basePath);
+            _bilibiliService = new BilibiliDownloadService();
             _aiService = new AIService(_basePath);
             _videoEditor = new VideoEditorService(_basePath);
             _smartEditor = new SmartVideoEditorService(_basePath);
@@ -60,6 +69,20 @@ namespace KennDev.VideoTools
             _downloadService.LogMessage += (s, e) => LogToConsole(e);
             _downloadService.ProgressChanged += DownloadService_ProgressChanged;
             _downloadService.DownloadCompleted += DownloadService_DownloadCompleted;
+
+            _bilibiliService.LogMessage += (s, msg) => Dispatcher.Invoke(() => AppendBiliLog(msg));
+            _bilibiliService.ProgressChanged += (s, progress) => Dispatcher.Invoke(() => 
+            {
+                BiliProgressBar.Value = progress;
+                if (_totalVideos > 1)
+                {
+                    BiliProgressText.Text = $"Video {_currentVideoIndex}/{_totalVideos} - {progress:F1}%";
+                }
+                else
+                {
+                    BiliProgressText.Text = $"{progress:F1}%";
+                }
+            });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
             _aiService.LogMessage += (s, e) => LogToConsole(e);
@@ -80,8 +103,26 @@ namespace KennDev.VideoTools
             HuntedVideosList.ItemsSource = HuntedVideos;
             OutputPathTextBox.Text = _outputPath;
 
+            // Initialize WebView2
+            InitializeWebView2Async();
+
             // Load trending keywords on startup
             _ = LoadTrendingKeywordsAsync();
+        }
+
+        private async void InitializeWebView2Async()
+        {
+            try
+            {
+                await VideoPreviewBrowser.EnsureCoreWebView2Async();
+                // Disable context menu and dev tools for cleaner experience
+                VideoPreviewBrowser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                VideoPreviewBrowser.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WebView2 init error: {ex.Message}");
+            }
         }
 
         #region 🎯 Hunter Tab Events
@@ -129,16 +170,22 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"🎯 Đang săn video: {keyword}...";
+            HunterStatusText.Text = $"🎯 Đang săn video: {keyword}...";
             HuntedVideos.Clear();
+            
+            // Reset preview
+            VideoPlaceholder.Visibility = Visibility.Visible;
+            VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+            VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+            PreviewVideoTitle.Text = "Chọn video để xem";
 
             try
             {
                 // Build options
                 var options = new HuntOptions
                 {
-                    MinViews = long.Parse((MinViewsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "100000"),
-                    MaxResults = int.Parse((MaxResultsCombo.SelectedItem as ComboBoxItem)?.Content?.ToString()?.Split(' ')[0] ?? "20"),
+                    MinViews = long.Parse((MinViewsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "1000"),
+                    MaxResults = int.Parse((MaxResultsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "20"),
                     Platforms = new List<string>()
                 };
 
@@ -155,12 +202,18 @@ namespace KennDev.VideoTools
                     HuntedVideos.Add(video);
                 }
 
-                HuntResultCount.Text = $" ({result.Videos.Count} video)";
-                StatusText.Text = $"✓ Đã săn được {result.Videos.Count} video viral!";
+                HuntResultCount.Text = $" ({result.Videos.Count})";
+                HunterStatusText.Text = $"✅ Tìm thấy {result.Videos.Count} video viral!";
+                
+                // Auto select first video for preview
+                if (HuntedVideos.Count > 0)
+                {
+                    HuntedVideosList.SelectedIndex = 0;
+                }
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                HunterStatusText.Text = $"❌ Lỗi: {ex.Message}";
                 MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi");
             }
         }
@@ -171,15 +224,15 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    StatusText.Text = $"📥 Đang tải: {video.Title}...";
-                    var path = await _contentHunter.DownloadVideoAsync(video, _outputPath);
-                    StatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
+                    HunterStatusText.Text = $"📥 Đang tải: {video.Title}...";
+                    var path = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
+                    HunterStatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
                     
                     System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
                 }
                 catch (Exception ex)
                 {
-                    StatusText.Text = $"❌ Lỗi tải: {ex.Message}";
+                    HunterStatusText.Text = $"❌ Lỗi tải: {ex.Message}";
                 }
             }
         }
@@ -200,7 +253,432 @@ namespace KennDev.VideoTools
         private void UpdateSelectedCount()
         {
             var count = HuntedVideosList.SelectedItems.Count;
-            SelectedHuntedCount.Text = $" ({count} đã chọn)";
+            SelectedHuntedCount.Text = $" ({count})";
+        }
+
+        // Video Preview - Selected video tracking
+        private HuntedVideo? _currentPreviewVideo;
+        // Note: _videoTimer and _isDraggingSlider are defined at class level
+
+        private void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateSelectedCount();
+            
+            // Load preview for first selected video
+            if (HuntedVideosList.SelectedItem is HuntedVideo video)
+            {
+                LoadVideoPreview(video);
+            }
+        }
+
+        private void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // Double-click để xem video fullscreen trong browser
+            if (HuntedVideosList.SelectedItem is HuntedVideo video)
+            {
+                OpenInBrowser_Click(sender, new RoutedEventArgs());
+            }
+        }
+
+        private async void LoadVideoPreview(HuntedVideo video)
+        {
+            _currentPreviewVideo = video;
+            
+            // Update UI info
+            PreviewVideoTitle.Text = video.Title;
+            PreviewAuthor.Text = video.Author;
+            PreviewPlatform.Text = video.Platform;
+            PreviewViews.Text = video.ViewsDisplay + " views";
+            PreviewDescription.Text = video.Description ?? "";
+            
+            // Hide placeholder
+            VideoPlaceholder.Visibility = Visibility.Collapsed;
+            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            
+            // Dùng WebView2 để embed video từ các platform
+            try
+            {
+                // Ensure WebView2 is initialized
+                if (VideoPreviewBrowser.CoreWebView2 == null)
+                {
+                    await VideoPreviewBrowser.EnsureCoreWebView2Async();
+                }
+                
+                string embedUrl = GetEmbedUrl(video);
+                
+                VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+                VideoPreviewBrowser.Visibility = Visibility.Visible;
+                
+                if (!string.IsNullOrEmpty(embedUrl))
+                {
+                    // Navigate directly to embed URL
+                    VideoPreviewBrowser.Source = new Uri(embedUrl);
+                }
+                else
+                {
+                    // Show fallback HTML
+                    string html = GenerateFallbackHtml(video);
+                    VideoPreviewBrowser.NavigateToString(html);
+                }
+                
+                VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                HunterStatusText.Text = $"Đang xem: {video.Title}";
+            }
+            catch (Exception ex)
+            {
+                VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                VideoPlaceholder.Visibility = Visibility.Visible;
+                HunterStatusText.Text = $"Không thể tải preview: {ex.Message}";
+            }
+        }
+
+        private string GetEmbedUrl(HuntedVideo video)
+        {
+            switch (video.Platform.ToLower())
+            {
+                case "youtube":
+                    var ytMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? "", @"(?:v=|youtu\.be/)([^&\?]+)");
+                    if (ytMatch.Success)
+                    {
+                        return $"https://www.youtube.com/embed/{ytMatch.Groups[1].Value}?autoplay=1&rel=0";
+                    }
+                    break;
+                    
+                case "bilibili":
+                    var bvMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? video.VideoId ?? "", @"(BV\w+)");
+                    if (bvMatch.Success)
+                    {
+                        return $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
+                    }
+                    break;
+            }
+            return "";
+        }
+
+        private string GenerateFallbackHtml(HuntedVideo video)
+        {
+            return $@"
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset='utf-8'>
+                    <style>
+                        body {{ 
+                            background: #12121A; 
+                            color: white; 
+                            font-family: 'Segoe UI', Arial, sans-serif; 
+                            display: flex; 
+                            flex-direction: column; 
+                            align-items: center; 
+                            justify-content: center; 
+                            height: 100vh; 
+                            margin: 0; 
+                        }}
+                        .icon {{ font-size: 64px; opacity: 0.5; margin-bottom: 20px; }}
+                        .message {{ color: #888; font-size: 14px; margin-bottom: 20px; }}
+                        a {{ 
+                            color: #FB7299; 
+                            text-decoration: none; 
+                            padding: 12px 28px; 
+                            border: 2px solid #FB7299; 
+                            border-radius: 8px; 
+                            font-size: 14px;
+                            transition: all 0.3s;
+                        }}
+                        a:hover {{ 
+                            background: #FB7299; 
+                            color: white; 
+                        }}
+                    </style>
+                </head>
+                <body>
+                    <div class='icon'>🎬</div>
+                    <p class='message'>{video.Platform} không hỗ trợ embed trực tiếp</p>
+                    <a href='{video.VideoUrl}' target='_blank'>🔗 Mở trong trình duyệt</a>
+                </body>
+                </html>";
+        }
+
+        private void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
+            {
+                VideoProgressSlider.Maximum = VideoPreviewPlayer.NaturalDuration.TimeSpan.TotalSeconds;
+                VideoTotalTime.Text = FormatTimeSpan(VideoPreviewPlayer.NaturalDuration.TimeSpan);
+            }
+            VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+            
+            // Start timer for progress update - reuse existing timer
+            _videoTimer.Start();
+        }
+
+        private void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            PlayPauseButton.Content = "▶";
+            _videoTimer?.Stop();
+            VideoPreviewPlayer.Position = TimeSpan.Zero;
+        }
+
+        // Note: VideoTimer_Tick is defined elsewhere and shared
+
+        private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                // Control video trong WebView2 qua JavaScript
+                try
+                {
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform switch
+                    {
+                        "youtube" => @"
+                            var video = document.querySelector('video');
+                            if (video) { 
+                                if (video.paused) video.play(); 
+                                else video.pause(); 
+                            }",
+                        "bilibili" => @"
+                            var video = document.querySelector('video');
+                            if (video) { 
+                                if (video.paused) video.play(); 
+                                else video.pause(); 
+                            }",
+                        _ => ""
+                    };
+                    
+                    if (!string.IsNullOrEmpty(script))
+                    {
+                        await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
+                        PlayPauseButton.Content = PlayPauseButton.Content.ToString() == "▶" ? "⏸" : "▶";
+                    }
+                }
+                catch { }
+                return;
+            }
+
+            if (VideoPreviewPlayer.Source == null) return;
+
+            if (PlayPauseButton.Content.ToString() == "▶")
+            {
+                VideoPreviewPlayer.Play();
+                PlayPauseButton.Content = "⏸";
+            }
+            else
+            {
+                VideoPreviewPlayer.Pause();
+                PlayPauseButton.Content = "▶";
+            }
+        }
+
+        private async void VideoRewind_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        "var video = document.querySelector('video'); if (video) video.currentTime -= 10;");
+                }
+                catch { }
+                return;
+            }
+            
+            if (VideoPreviewPlayer.Source != null)
+            {
+                var newPos = VideoPreviewPlayer.Position - TimeSpan.FromSeconds(10);
+                VideoPreviewPlayer.Position = newPos < TimeSpan.Zero ? TimeSpan.Zero : newPos;
+            }
+        }
+
+        private async void VideoForward_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        "var video = document.querySelector('video'); if (video) video.currentTime += 10;");
+                }
+                catch { }
+                return;
+            }
+            
+            if (VideoPreviewPlayer.Source != null && VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
+            {
+                var newPos = VideoPreviewPlayer.Position + TimeSpan.FromSeconds(10);
+                var maxPos = VideoPreviewPlayer.NaturalDuration.TimeSpan;
+                VideoPreviewPlayer.Position = newPos > maxPos ? maxPos : newPos;
+            }
+        }
+
+        private void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = true;
+        }
+
+        private void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = false;
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Position = TimeSpan.FromSeconds(VideoProgressSlider.Value);
+            }
+        }
+
+        private async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (VideoPreviewPlayer != null)
+            {
+                VideoPreviewPlayer.Volume = VolumeSlider.Value;
+                MuteButton.Content = VolumeSlider.Value == 0 ? "🔇" : "🔊";
+            }
+            
+            // Also control WebView2 video volume
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        $"var video = document.querySelector('video'); if (video) video.volume = {VolumeSlider.Value};");
+                }
+                catch { }
+            }
+        }
+
+        private async void MuteButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (VolumeSlider.Value > 0)
+            {
+                VolumeSlider.Tag = VolumeSlider.Value; // Store previous value
+                VolumeSlider.Value = 0;
+            }
+            else
+            {
+                VolumeSlider.Value = VolumeSlider.Tag is double prev ? prev : 0.7;
+            }
+            
+            // Also mute/unmute WebView2 video
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    var muted = VolumeSlider.Value == 0 ? "true" : "false";
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        $"var video = document.querySelector('video'); if (video) video.muted = {muted};");
+                }
+                catch { }
+            }
+        }
+
+        private async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (VideoPreviewPlayer != null && PlaybackSpeedCombo.SelectedItem is ComboBoxItem item)
+            {
+                if (double.TryParse(item.Tag?.ToString(), out double speed))
+                {
+                    VideoPreviewPlayer.SpeedRatio = speed;
+                    
+                    // Also control WebView2 video speed
+                    if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+                    {
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                                $"var video = document.querySelector('video'); if (video) video.playbackRate = {speed};");
+                        }
+                        catch { }
+                    }
+                }
+            }
+        }
+
+        private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo != null && !string.IsNullOrEmpty(_currentPreviewVideo.VideoUrl))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = _currentPreviewVideo.VideoUrl,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    HunterStatusText.Text = $"Không thể mở: {ex.Message}";
+                }
+            }
+        }
+
+        private async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo == null)
+            {
+                MessageBox.Show("Vui lòng chọn video để tải!", "Lỗi");
+                return;
+            }
+
+            try
+            {
+                HunterStatusText.Text = $"📥 Đang tải: {_currentPreviewVideo.Title}...";
+                var path = await _contentHunter.DownloadVideoAsync(_currentPreviewVideo, _outputPath!);
+                HunterStatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
+                
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+            }
+            catch (Exception ex)
+            {
+                HunterStatusText.Text = $"❌ Lỗi tải: {ex.Message}";
+            }
+        }
+
+        private async void DownloadAndProcessPreview_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo == null)
+            {
+                MessageBox.Show("Vui lòng chọn video để xử lý!", "Lỗi");
+                return;
+            }
+
+            var video = _currentPreviewVideo;
+            try
+            {
+                // 1. Download
+                HunterStatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
+                var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
+
+                // 2. Transcribe (STT)
+                HunterStatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
+                var transcript = await _aiService.SpeechToTextAsync(videoPath, new TranscriptionOptions { Model = "base" });
+
+                // 3. Translate to Vietnamese
+                HunterStatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
+                var translatedText = await _translator.TranslateAsync(transcript.FullText, "vi");
+
+                // 4. Generate Vietnamese voice
+                HunterStatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
+                var voicePath = Path.ChangeExtension(videoPath, "_vi_voice.mp3");
+                await _aiService.TextToSpeechAsync(translatedText, voicePath, new VoiceOptions { Voice = "vi-VN-HoaiMyNeural" });
+
+                // 5. Replace audio in video
+                var outputPath = Path.ChangeExtension(videoPath, "_vi.mp4");
+                await _videoEditor.ReplaceAudioAsync(videoPath, voicePath, outputPath);
+
+                HunterStatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{outputPath}\"");
+            }
+            catch (Exception ex)
+            {
+                HunterStatusText.Text = $"❌ Lỗi xử lý: {ex.Message}";
+            }
+        }
+
+        private string FormatTimeSpan(TimeSpan ts)
+        {
+            return ts.Hours > 0 
+                ? ts.ToString(@"h\:mm\:ss") 
+                : ts.ToString(@"m\:ss");
         }
 
         private async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
@@ -212,19 +690,19 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"📥 Đang tải {selected.Count} video...";
+            HunterStatusText.Text = $"📥 Đang tải {selected.Count} video...";
 
             try
             {
-                var paths = await _contentHunter.DownloadBatchAsync(selected, _outputPath);
-                StatusText.Text = $"✓ Đã tải {paths.Count}/{selected.Count} video!";
+                var paths = await _contentHunter.DownloadBatchAsync(selected, _outputPath!);
+                HunterStatusText.Text = $"✓ Đã tải {paths.Count}/{selected.Count} video!";
                 
                 if (paths.Count > 0)
                     System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(paths[0]) ?? _outputPath!);
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                HunterStatusText.Text = $"❌ Lỗi: {ex.Message}";
             }
         }
 
@@ -237,26 +715,26 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"🚀 Đang xử lý tự động {selected.Count} video...";
+            HunterStatusText.Text = $"🚀 Đang xử lý tự động {selected.Count} video...";
 
             foreach (var video in selected)
             {
                 try
                 {
                     // 1. Download
-                    StatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
-                    var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath);
+                    HunterStatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
+                    var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
 
                     // 2. Transcribe (STT)
-                    StatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
+                    HunterStatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
                     var transcript = await _aiService.SpeechToTextAsync(videoPath, new TranscriptionOptions { Model = "base" });
 
                     // 3. Translate to Vietnamese
-                    StatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
+                    HunterStatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
                     var translatedText = await _translator.TranslateAsync(transcript.FullText, "vi");
 
                     // 4. Generate Vietnamese voice
-                    StatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
+                    HunterStatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
                     var voicePath = Path.ChangeExtension(videoPath, "_vi_voice.mp3");
                     await _aiService.TextToSpeechAsync(translatedText, voicePath, new VoiceOptions { Voice = "vi-VN-HoaiMyNeural" });
 
@@ -264,7 +742,7 @@ namespace KennDev.VideoTools
                     var outputPath = Path.ChangeExtension(videoPath, "_vi.mp4");
                     await _videoEditor.ReplaceAudioAsync(videoPath, voicePath, outputPath);
 
-                    StatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
+                    HunterStatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
                 }
                 catch (Exception ex)
                 {
@@ -272,7 +750,7 @@ namespace KennDev.VideoTools
                 }
             }
 
-            StatusText.Text = $"✓ Đã xử lý xong {selected.Count} video!";
+            HunterStatusText.Text = $"✓ Đã xử lý xong {selected.Count} video!";
             System.Diagnostics.Process.Start("explorer.exe", _outputPath!);
         }
 
@@ -358,15 +836,58 @@ namespace KennDev.VideoTools
 
         private async void Download_Click(object sender, RoutedEventArgs e)
         {
-            var url = UrlTextBox.Text.Trim();
-            if (string.IsNullOrEmpty(url))
+            var input = UrlTextBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
             {
                 MessageBox.Show("Vui lòng nhập URL!", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            StatusText.Text = "⏳ Đang tải...";
-            CurrentTaskText.Text = url;
+            // Parse multiple URLs (mỗi link một dòng)
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && (u.StartsWith("http://") || u.StartsWith("https://")))
+                .ToList();
+
+            if (urls.Count == 0)
+            {
+                MessageBox.Show("Không tìm thấy URL hợp lệ!", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Check for Bilibili URLs and redirect to Bilibili tab
+            var bilibiliUrls = urls.Where(u => u.Contains("bilibili.com") || u.Contains("b23.tv")).ToList();
+            if (bilibiliUrls.Any())
+            {
+                var result = MessageBox.Show(
+                    $"Phát hiện {bilibiliUrls.Count} link Bilibili!\n\nVui lòng sử dụng tab 📺 Bilibili để tải video Bilibili.\n\nBạn có muốn chuyển sang tab Bilibili ngay không?",
+                    "Chuyển sang tab Bilibili",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+                
+                if (result == MessageBoxResult.Yes)
+                {
+                    // Find the TabControl by name and switch to Bilibili tab
+                    var tabControl = this.FindName("MainTabControl") as TabControl;
+                    if (tabControl != null)
+                    {
+                        tabControl.SelectedIndex = 0; // Switch to Bilibili tab (first tab)
+                    }
+                }
+                return;
+            }
+
+            // Show confirmation for multiple URLs
+            if (urls.Count > 1)
+            {
+                var result = MessageBox.Show($"Sẽ tải {urls.Count} video song song.\nBạn có muốn tiếp tục?", 
+                    "Xác nhận", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result != MessageBoxResult.Yes)
+                    return;
+            }
+
+            StatusText.Text = urls.Count > 1 ? $"⏳ Đang tải {urls.Count} video..." : "⏳ Đang tải...";
+            CurrentTaskText.Text = urls.Count > 1 ? $"{urls.Count} videos" : urls[0];
 
             var quality = QualityCombo.SelectedIndex switch
             {
@@ -378,50 +899,79 @@ namespace KennDev.VideoTools
                 _ => VideoQuality.Best
             };
 
-            var taskId = _downloadService.AddToQueue(url, new DownloadOptions
+            // Apply concurrent downloads setting
+            if (int.TryParse(ConcurrentDownloadsBox.Text, out int maxConcurrent))
             {
-                OutputPath = _outputPath ?? "",
-                Quality = quality,
-                DownloadSubtitles = DownloadSubsCheck.IsChecked == true,
-                DownloadThumbnail = DownloadThumbCheck.IsChecked == true
-            });
+                _downloadService.SetMaxConcurrentDownloads(Math.Clamp(maxConcurrent, 1, 10));
+            }
 
-            // Add to visual queue
-            DownloadQueue.Add(new DownloadQueueItem
+            // Download all URLs in parallel
+            var downloadTasks = urls.Select(url => Task.Run(async () =>
             {
-                Id = taskId,
-                Title = url.Length > 50 ? url[..50] + "..." : url,
-                Platform = _downloadService.DetectPlatform(url).ToString(),
-                Status = "Đang tải",
-                Progress = 0
-            });
-            UpdateQueueCount();
-        }
-
-        private void AddToQueue_Click(object sender, RoutedEventArgs e)
-        {
-            var urls = string.IsNullOrEmpty(BatchUrlsTextBox.Text)
-                ? new[] { UrlTextBox.Text.Trim() }
-                : BatchUrlsTextBox.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (var url in urls)
-            {
-                if (!string.IsNullOrWhiteSpace(url))
+                var taskId = _downloadService.AddToQueue(url, new DownloadOptions
                 {
-                    var taskId = _downloadService.AddToQueue(url.Trim(), new DownloadOptions
-                    {
-                        OutputPath = _outputPath ?? ""
-                    });
+                    OutputPath = _outputPath ?? "",
+                    Quality = quality,
+                    DownloadSubtitles = true,
+                    DownloadThumbnail = true
+                });
 
+                // Add to visual queue
+                await Dispatcher.InvokeAsync(() =>
+                {
                     DownloadQueue.Add(new DownloadQueueItem
                     {
                         Id = taskId,
                         Title = url.Length > 50 ? url[..50] + "..." : url,
                         Platform = _downloadService.DetectPlatform(url).ToString(),
-                        Status = "Đang chờ",
+                        Status = "Đang tải",
                         Progress = 0
                     });
-                }
+                    UpdateQueueCount();
+                });
+
+                return taskId;
+            })).ToList();
+
+            // Wait for all downloads to start
+            await Task.WhenAll(downloadTasks);
+
+            if (urls.Count > 1)
+            {
+                StatusText.Text = $"✓ Đã bắt đầu tải {urls.Count} video!";
+            }
+        }
+
+        private void AddToQueue_Click(object sender, RoutedEventArgs e)
+        {
+            var input = UrlTextBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
+            {
+                MessageBox.Show("Vui lòng nhập URL!", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Parse multiple URLs
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && (u.StartsWith("http://") || u.StartsWith("https://")))
+                .ToList();
+
+            foreach (var url in urls)
+            {
+                var taskId = _downloadService.AddToQueue(url, new DownloadOptions
+                {
+                    OutputPath = _outputPath ?? ""
+                });
+
+                DownloadQueue.Add(new DownloadQueueItem
+                {
+                    Id = taskId,
+                    Title = url.Length > 50 ? url[..50] + "..." : url,
+                    Platform = _downloadService.DetectPlatform(url).ToString(),
+                    Status = "Đang chờ",
+                    Progress = 0
+                });
             }
             UpdateQueueCount();
         }
@@ -516,7 +1066,7 @@ namespace KennDev.VideoTools
                 _videoTimer.Start();
                 
                 // Hide placeholder, show video
-                VideoPlaceholder.Visibility = Visibility.Collapsed;
+                EditorVideoPlaceholder.Visibility = Visibility.Collapsed;
                 VideoInfoOverlay.Visibility = Visibility.Visible;
                 VideoInfoText.Text = $"📁 {Path.GetFileName(path)}";
                 
@@ -1326,6 +1876,1311 @@ namespace KennDev.VideoTools
         }
 
         #endregion
+
+        #region 📺 Bilibili Tab Events
+
+        private void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
+        {
+            if (BiliUrlBox.Text == "https://www.bilibili.com/video/BV...")
+                BiliUrlBox.Text = "";
+        }
+
+        private async void BiliParse_Click(object sender, RoutedEventArgs e)
+        {
+            string input = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
+            {
+                MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Parse multiple URLs
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                .ToList();
+
+            if (urls.Count == 0)
+            {
+                MessageBox.Show("Không tìm thấy URL hợp lệ!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Đang phân tích...";
+            }
+
+            try
+            {
+                if (urls.Count == 1)
+                {
+                    // Single URL - show detailed info
+                    var videoInfo = await _bilibiliService.GetVideoInfoAsync(urls[0]);
+                    
+                    BiliVideoInfoPanel.Visibility = Visibility.Visible;
+                    BiliVideoTitle.Text = videoInfo.Title;
+                    BiliVideoAuthor.Text = $"👤 {videoInfo.Author}";
+                    BiliVideoDate.Text = $"📅 {videoInfo.PublishDate:yyyy-MM-dd}";
+                    BiliVideoDuration.Text = $"⏱️ {videoInfo.Duration}";
+                    BiliVideoPages.Text = $"📑 {videoInfo.PageCount} phần";
+                }
+                else
+                {
+                    // Multiple URLs - show summary
+                    int successCount = 0;
+                    int totalPages = 0;
+                    var failedUrls = new List<string>();
+
+                    for (int i = 0; i < urls.Count; i++)
+                    {
+                        try
+                        {
+                            var videoInfo = await _bilibiliService.GetVideoInfoAsync(urls[i]);
+                            successCount++;
+                            totalPages += videoInfo.PageCount;
+                        }
+                        catch
+                        {
+                            failedUrls.Add($"URL {i + 1}");
+                        }
+                    }
+
+                    BiliVideoInfoPanel.Visibility = Visibility.Visible;
+                    BiliVideoTitle.Text = $"📋 Phân tích nhiều video ({successCount}/{urls.Count} thành công)";
+                    BiliVideoAuthor.Text = $"👤 Nhiều tác giả";
+                    BiliVideoDate.Text = $"📅 {DateTime.Now:yyyy-MM-dd}";
+                    BiliVideoDuration.Text = $"⏱️ Nhiều video";
+                    BiliVideoPages.Text = $"📑 Tổng: {totalPages} phần";
+
+                    if (failedUrls.Count > 0)
+                    {
+                        MessageBox.Show($"Không thể phân tích: {string.Join(", ", failedUrls)}", 
+                            "Cảnh báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi phân tích video:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                BiliVideoInfoPanel.Visibility = Visibility.Collapsed;
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "🔍 Phân tích";
+                }
+            }
+        }
+
+        private void BiliBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VistaFolderBrowserDialog
+            {
+                Description = "Chọn thư mục lưu video",
+                UseDescriptionForTitle = true
+            };
+            
+            if (!string.IsNullOrEmpty(BiliSavePathBox.Text) && Directory.Exists(BiliSavePathBox.Text))
+                dialog.SelectedPath = BiliSavePathBox.Text;
+
+            if (dialog.ShowDialog() == true)
+            {
+                BiliSavePathBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private async void BiliDownload_Click(object sender, RoutedEventArgs e)
+        {
+            string input = BiliUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
+            {
+                MessageBox.Show("Vui lòng nhập URL video Bilibili!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Parse multiple URLs (mỗi link một dòng)
+            var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(u => u.Trim())
+                .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                .ToList();
+
+            if (urls.Count == 0)
+            {
+                MessageBox.Show("Không tìm thấy URL hợp lệ!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Show info về số lượng URLs sẽ tải
+            if (urls.Count > 1)
+            {
+                var result = MessageBox.Show($"Sẽ tải {urls.Count} video.\nBạn có muốn tiếp tục?", 
+                    "Xác nhận", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result != MessageBoxResult.Yes)
+                    return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⬇️ ĐANG TẢI...";
+            }
+
+            // Tạo CancellationTokenSource mới
+            _bilibiliCancellationTokenSource = new CancellationTokenSource();
+
+            BiliProgressPanel.Visibility = Visibility.Visible;
+            BiliProgressBar.Value = 0;
+            BiliProgressText.Text = "0%";
+            BiliCancelButton.IsEnabled = true;
+
+            try
+            {
+                // Default to HEVC (H.265), with auto-fallback to AVC/AV1 if not available
+                string codec = "hevc";
+
+                // Lấy quality từ ComboBox
+                int qualityId = 0; // 0 = tốt nhất
+                if (BiliQualityCombo.SelectedItem is ComboBoxItem selectedQuality && selectedQuality.Tag != null)
+                {
+                    qualityId = int.Parse(selectedQuality.Tag.ToString() ?? "0");
+                }
+
+                // Tạo options
+                var options = new BilibiliDownloadOptions
+                {
+                    VideoCodec = codec,
+                    DownloadDanmaku = false,
+                    DownloadCover = false,
+                    SkipMux = false,
+                    SkipSubtitle = BiliSkipSubCheck.IsChecked == true,
+
+                    // Quality
+                    Quality = qualityId,
+
+                    // Custom filename
+                    CustomFileName = string.IsNullOrWhiteSpace(BiliCustomNameBox.Text) ? null : BiliCustomNameBox.Text.Trim(),
+
+                    // Download Modes
+                    VideoOnly = BiliModeVideo.IsChecked == true,
+                    AudioOnly = BiliModeAudio.IsChecked == true,
+                    SubtitleOnly = BiliModeSub.IsChecked == true,
+
+                    // Page Selection
+                    SelectPage = string.IsNullOrWhiteSpace(BiliSelectPageBox.Text) ? null : BiliSelectPageBox.Text.Trim(),
+
+                    // Authentication
+                    Cookie = string.IsNullOrWhiteSpace(BiliCookieBox.Text) ? null : BiliCookieBox.Text.Trim(),
+
+                    // API Mode
+                    UseIntlApi = BiliIntlApiCheck.IsChecked == true
+                };
+
+                string savePath = BiliSavePathBox.Text.Trim();
+                if (string.IsNullOrEmpty(savePath))
+                {
+                    savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Bilibili");
+                    Directory.CreateDirectory(savePath);
+                }
+
+                // Download multiple URLs
+                int successCount = 0;
+                int failCount = 0;
+                
+                // Set tracking variables
+                _totalVideos = urls.Count;
+                
+                // Debug: show URL count
+                AppendBiliLog($"[Debug] Tìm thấy {urls.Count} URL để tải");
+                
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    try
+                    {
+                        _currentVideoIndex = i + 1;
+                        
+                        // Update options with video index for custom filename
+                        options.VideoIndex = i + 1;
+                        options.TotalVideos = urls.Count;
+                        
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]}");
+                        BiliProgressBar.Value = 0;
+                        BiliProgressText.Text = $"Video {i + 1}/{urls.Count} - 0%";
+                        await _bilibiliService.DownloadAsync(urls[i], savePath, options, _bilibiliCancellationTokenSource.Token);
+                        successCount++;
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] ✓ Hoàn tất");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw; // Re-throw để xử lý ở ngoài
+                    }
+                    catch (Exception ex)
+                    {
+                        failCount++;
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] ✗ Lỗi: {ex.Message}");
+                        MessageBox.Show($"Lỗi tải URL {i + 1}:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                
+                // Kiểm tra xem có bị hủy không
+                if (!_bilibiliCancellationTokenSource.Token.IsCancellationRequested)
+                {
+                    BiliProgressBar.Value = 100;
+                    BiliProgressText.Text = "100% - Hoàn tất!";
+                    
+                    string message = urls.Count == 1 
+                        ? $"Tải xuống hoàn tất!\nFile được lưu tại: {savePath}"
+                        : $"Tải xuống hoàn tất!\nThành công: {successCount}/{urls.Count}\nThất bại: {failCount}\nThư mục: {savePath}";
+                    
+                    MessageBox.Show(message, "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Đã xử lý trong BiliCancel_Click, không cần làm gì thêm
+            }
+            catch (Exception ex)
+            {
+                BiliProgressPanel.Visibility = Visibility.Collapsed;
+                MessageBox.Show($"Lỗi tải xuống:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BiliCancelButton.IsEnabled = false;
+                _bilibiliCancellationTokenSource?.Dispose();
+                _bilibiliCancellationTokenSource = null;
+                
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "⬇️ Bắt đầu tải xuống";
+                }
+            }
+        }
+
+        private void BiliCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_bilibiliCancellationTokenSource != null && !_bilibiliCancellationTokenSource.IsCancellationRequested)
+            {
+                _bilibiliCancellationTokenSource.Cancel();
+                
+                // Ẩn progress panel ngay lập tức
+                BiliProgressPanel.Visibility = Visibility.Collapsed;
+                
+                // Hiện thông báo đã hủy
+                MessageBox.Show("Đã hủy tải xuống!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void AppendBiliLog(string message)
+        {
+            // No-op: log removed from UI
+        }
+
+        #endregion
+
+        #region ♪ TikTok Tab Events
+
+        private CancellationTokenSource? _tiktokCancellationTokenSource;
+
+        private void TikTokUrl_GotFocus(object sender, RoutedEventArgs e)
+        {
+            if (TikTokUrlBox.Text == "https://www.tiktok.com/@username")
+                TikTokUrlBox.Text = "";
+        }
+
+        private void TikTokBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VistaFolderBrowserDialog
+            {
+                Description = "Chọn thư mục lưu video",
+                UseDescriptionForTitle = true
+            };
+            
+            if (!string.IsNullOrEmpty(TikTokSavePathBox.Text) && Directory.Exists(TikTokSavePathBox.Text))
+                dialog.SelectedPath = TikTokSavePathBox.Text;
+
+            if (dialog.ShowDialog() == true)
+            {
+                TikTokSavePathBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private async void TikTokParse_Click(object sender, RoutedEventArgs e)
+        {
+            string input = TikTokUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
+            {
+                MessageBox.Show("Vui lòng nhập URL TikTok!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Đang phân tích...";
+            }
+
+            try
+            {
+                AppendTikTokLog($"[Phân tích] {input}");
+                
+                // Detect URL type
+                if (input.Contains("/@"))
+                {
+                    // Profile URL - get profile info using yt-dlp
+                    var username = input.Split("/@").Last().Split('?').First().Split('/').First();
+                    AppendTikTokLog($"[Đang lấy] Thông tin profile @{username}...");
+                    
+                    try
+                    {
+                        var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                        if (!File.Exists(ytDlpPath))
+                        {
+                            AppendTikTokLog("[Tải] Đang tải yt-dlp...");
+                            await EnsureYtDlpExists(ytDlpPath);
+                        }
+
+                        // Use yt-dlp to get profile info in JSON format
+                        var startInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = ytDlpPath,
+                            Arguments = $"-J --flat-playlist \"{input}\"",
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            CreateNoWindow = true
+                        };
+
+                        using var process = System.Diagnostics.Process.Start(startInfo);
+                        if (process != null)
+                        {
+                            var output = await process.StandardOutput.ReadToEndAsync();
+                            await process.WaitForExitAsync();
+
+                            try
+                            {
+                                // Parse JSON response
+                                var json = System.Text.Json.JsonDocument.Parse(output);
+                                var root = json.RootElement;
+
+                                var videoCount = root.TryGetProperty("playlist_count", out var countProp) ? countProp.GetInt32() : 0;
+                                var uploaderName = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : $"@{username}";
+
+                                TikTokVideoInfoPanel.Visibility = Visibility.Visible;
+                                TikTokVideoTitle.Text = uploaderName ?? $"@{username}";
+                                TikTokVideoAuthor.Text = $"👤 @{username}";
+                                TikTokVideoCount.Text = $"📊 {videoCount} video";
+                                
+                                AppendTikTokLog($"[✓] Profile: {uploaderName ?? username}");
+                                AppendTikTokLog($"[✓] Videos: {videoCount}");
+                            }
+                            catch (System.Text.Json.JsonException)
+                            {
+                                // Fallback to simple count
+                                if (int.TryParse(output.Trim(), out int videoCount))
+                                {
+                                    TikTokVideoInfoPanel.Visibility = Visibility.Visible;
+                                    TikTokVideoTitle.Text = $"Profile: @{username}";
+                                    TikTokVideoAuthor.Text = $"👤 @{username}";
+                                    TikTokVideoCount.Text = $"📊 {videoCount} video";
+                                    
+                                    AppendTikTokLog($"[✓] Tìm thấy {videoCount} video trong profile");
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception exProfile)
+                    {
+                        // Fallback if yt-dlp fails
+                        TikTokVideoInfoPanel.Visibility = Visibility.Visible;
+                        TikTokVideoTitle.Text = $"Profile: @{username}";
+                        TikTokVideoAuthor.Text = $"👤 @{username}";
+                        TikTokVideoCount.Text = "📊 Sẽ tải tất cả video công khai";
+                        
+                        AppendTikTokLog($"[Cảnh báo] Không thể lấy thông tin: {exProfile.Message}");
+                    }
+                }
+                else
+                {
+                    // Single video - get video info including tags
+                    AppendTikTokLog($"[Đang lấy] Thông tin video...");
+                    
+                    try
+                    {
+                        var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                        if (!File.Exists(ytDlpPath))
+                        {
+                            AppendTikTokLog("[Tải] Đang tải yt-dlp...");
+                            await EnsureYtDlpExists(ytDlpPath);
+                        }
+
+                        // Use yt-dlp to get video info in JSON format
+                        var startInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = ytDlpPath,
+                            Arguments = $"-J \"{input}\"",
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            CreateNoWindow = true
+                        };
+
+                        using var process = System.Diagnostics.Process.Start(startInfo);
+                        if (process != null)
+                        {
+                            var output = await process.StandardOutput.ReadToEndAsync();
+                            await process.WaitForExitAsync();
+
+                            // Parse JSON response
+                            var json = System.Text.Json.JsonDocument.Parse(output);
+                            var root = json.RootElement;
+
+                            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : "Video TikTok";
+                            var uploader = root.TryGetProperty("uploader", out var uploaderProp) ? uploaderProp.GetString() : "Unknown";
+                            
+                            // Extract tags
+                            var tags = new List<string>();
+                            if (root.TryGetProperty("tags", out var tagsProp) && tagsProp.ValueKind == System.Text.Json.JsonValueKind.Array)
+                            {
+                                foreach (var tag in tagsProp.EnumerateArray())
+                                {
+                                    var tagValue = tag.GetString();
+                                    if (!string.IsNullOrEmpty(tagValue))
+                                    {
+                                        tags.Add(tagValue);
+                                    }
+                                }
+                            }
+
+                            TikTokVideoInfoPanel.Visibility = Visibility.Visible;
+                            TikTokVideoTitle.Text = title ?? "Video TikTok";
+                            TikTokVideoAuthor.Text = $"👤 {uploader}";
+                            TikTokVideoCount.Text = "";
+                            
+                            AppendTikTokLog($"[✓] Tiêu đề: {title}");
+                            AppendTikTokLog($"[✓] Tác giả: {uploader}");
+                            
+                            if (tags.Count > 0)
+                            {
+                                var tagsText = string.Join(", ", tags.Select(t => $"#{t}"));
+                                AppendTikTokLog($"[✓] Tags: {tagsText}");
+                            }
+                            else
+                            {
+                                AppendTikTokLog("[!] Không tìm thấy tags");
+                            }
+                        }
+                    }
+                    catch (Exception exVideo)
+                    {
+                        // Fallback if yt-dlp fails
+                        TikTokVideoInfoPanel.Visibility = Visibility.Visible;
+                        TikTokVideoTitle.Text = "Video TikTok";
+                        TikTokVideoAuthor.Text = "📹 Video đơn";
+                        TikTokVideoCount.Text = "";
+                        
+                        AppendTikTokLog($"[Cảnh báo] Không thể lấy thông tin: {exVideo.Message}");
+                        AppendTikTokLog("[OK] Phát hiện video đơn");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi phân tích:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendTikTokLog($"[Lỗi] {ex.Message}");
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "🔍 Phân tích";
+                }
+            }
+        }
+
+        private async void TikTokDownload_Click(object sender, RoutedEventArgs e)
+        {
+            string input = TikTokUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
+            {
+                MessageBox.Show("Vui lòng nhập URL TikTok!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⬇️ ĐANG TẢI...";
+            }
+
+            _tiktokCancellationTokenSource = new CancellationTokenSource();
+            TikTokProgressPanel.Visibility = Visibility.Visible;
+            TikTokProgressBar.Value = 0;
+            TikTokProgressText.Text = "0%";
+            TikTokCancelButton.IsEnabled = true;
+
+            try
+            {
+                var quality = TikTokQualityCombo.SelectedIndex switch
+                {
+                    0 => VideoQuality.Best,
+                    1 => VideoQuality.HD1080,
+                    2 => VideoQuality.HD720,
+                    3 => VideoQuality.SD480,
+                    4 => VideoQuality.AudioOnly,
+                    _ => VideoQuality.Best
+                };
+
+                var options = new DownloadOptions
+                {
+                    OutputPath = string.IsNullOrEmpty(TikTokSavePathBox.Text) 
+                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "TikTok")
+                        : TikTokSavePathBox.Text,
+                    Quality = quality,
+                    DownloadSubtitles = true,
+                    DownloadThumbnail = true
+                };
+
+                Directory.CreateDirectory(options.OutputPath);
+
+                // Get concurrent downloads setting
+                int maxConcurrent = 3;
+                if (int.TryParse(TikTokConcurrentBox.Text, out int concurrent))
+                {
+                    maxConcurrent = Math.Clamp(concurrent, 1, 10);
+                }
+
+                AppendTikTokLog($"[Bắt đầu] Đang tải từ: {input}");
+                AppendTikTokLog($"[Cài đặt] Chất lượng: {quality}, Song song: {maxConcurrent}, Thư mục: {options.OutputPath}");
+
+                // Parse URLs (support multiple lines)
+                var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(u => u.Trim())
+                    .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                    .ToList();
+
+                // Separate profile/playlist URLs from single video URLs
+                var profileUrls = urls.Where(u => u.Contains("/@") && !u.Contains("/video/")).ToList();
+                var singleVideoUrls = urls.Except(profileUrls).ToList();
+
+                int totalCount = singleVideoUrls.Count;
+                int completedCount = 0;
+                var lockObj = new object();
+
+                // Handle profile/playlist URLs separately (they download multiple videos)
+                if (profileUrls.Any())
+                {
+                    foreach (var profileUrl in profileUrls)
+                    {
+                        await Task.Run(async () =>
+                        {
+                            await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[Profile] Đang phân tích: {profileUrl}"));
+                            
+                            var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                            if (!File.Exists(ytDlpPath))
+                            {
+                                await Dispatcher.InvokeAsync(() => AppendTikTokLog("[Tải] Đang tải yt-dlp..."));
+                                await EnsureYtDlpExists(ytDlpPath);
+                            }
+
+                            // First, get total count from profile
+                            int totalProfileVideos = 0;
+                            int actualTotal = 0;
+                            
+                            // Get actual count from profile
+                            var countInfo = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = ytDlpPath,
+                                Arguments = $"-J --flat-playlist \"{profileUrl}\"",
+                                UseShellExecute = false,
+                                RedirectStandardOutput = true,
+                                CreateNoWindow = true
+                            };
+
+                            using var countProcess = System.Diagnostics.Process.Start(countInfo);
+                            if (countProcess != null)
+                            {
+                                var output = await countProcess.StandardOutput.ReadToEndAsync();
+                                await countProcess.WaitForExitAsync();
+
+                                try
+                                {
+                                    var json = System.Text.Json.JsonDocument.Parse(output);
+                                    var root = json.RootElement;
+                                    
+                                    if (root.TryGetProperty("playlist_count", out var countProp))
+                                    {
+                                        actualTotal = countProp.GetInt32();
+                                    }
+                                    else if (root.TryGetProperty("entries", out var entriesProp))
+                                    {
+                                        actualTotal = entriesProp.GetArrayLength();
+                                    }
+                                }
+                                catch { }
+                            }
+
+                            // Apply limit if specified
+                            var limitText = await Dispatcher.InvokeAsync(() => TikTokLimitBox.Text);
+                            var limitArg = "";
+                            
+                            if (int.TryParse(limitText, out int limit) && limit > 0)
+                            {
+                                limitArg = $"--max-downloads {limit}";
+                                totalProfileVideos = Math.Min(limit, actualTotal); // Use the smaller number
+                                await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[Tổng số] {actualTotal} video, giới hạn tải {limit} video"));
+                            }
+                            else
+                            {
+                                totalProfileVideos = actualTotal;
+                            }
+
+                            if (totalProfileVideos > 0)
+                            {
+                                await Dispatcher.InvokeAsync(() => 
+                                {
+                                    AppendTikTokLog($"[Profile] Tổng số: {totalProfileVideos} video");
+                                    TikTokProgressText.Text = $"Profile: 0/{totalProfileVideos} video";
+                                });
+                            }
+
+                            // Get list of video URLs from profile for parallel download
+                            var getUrlsInfo = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = ytDlpPath,
+                                Arguments = $"--flat-playlist --print url {limitArg} \"{profileUrl}\"",
+                                UseShellExecute = false,
+                                RedirectStandardOutput = true,
+                                CreateNoWindow = true
+                            };
+
+                            var videoUrls = new List<string>();
+                            using (var urlProcess = System.Diagnostics.Process.Start(getUrlsInfo))
+                            {
+                                if (urlProcess != null)
+                                {
+                                    while (!urlProcess.StandardOutput.EndOfStream)
+                                    {
+                                        var url = await urlProcess.StandardOutput.ReadLineAsync();
+                                        if (!string.IsNullOrWhiteSpace(url))
+                                        {
+                                            videoUrls.Add(url.Trim());
+                                        }
+                                    }
+                                    await urlProcess.WaitForExitAsync();
+                                }
+                            }
+
+                            await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[Profile] Bắt đầu tải {videoUrls.Count} video song song (max {maxConcurrent})..."));
+
+                            // Download videos in parallel
+                            var qualityArg = quality switch
+                            {
+                                VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                                VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                                VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                                VideoQuality.AudioOnly => "-f bestaudio",
+                                _ => "-f best"
+                            };
+
+                            int profileCompletedCount = 0;
+                            var profileLock = new object();
+                            var profileSemaphore = new System.Threading.SemaphoreSlim(maxConcurrent);
+
+                            var profileDownloadTasks = videoUrls.Select(async (videoUrl, index) =>
+                            {
+                                await profileSemaphore.WaitAsync(_tiktokCancellationTokenSource.Token);
+                                try
+                                {
+                                    var arguments = $"{qualityArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{videoUrl}\"";
+                                    
+                                    var startInfo = new System.Diagnostics.ProcessStartInfo
+                                    {
+                                        FileName = ytDlpPath,
+                                        Arguments = arguments,
+                                        UseShellExecute = false,
+                                        RedirectStandardOutput = true,
+                                        RedirectStandardError = true,
+                                        CreateNoWindow = true
+                                    };
+
+                                    using var process = System.Diagnostics.Process.Start(startInfo);
+                                    if (process != null)
+                                    {
+                                        await process.WaitForExitAsync(_tiktokCancellationTokenSource.Token);
+                                        
+                                        if (process.ExitCode == 0)
+                                        {
+                                            lock (profileLock)
+                                            {
+                                                profileCompletedCount++;
+                                                var progress = (double)profileCompletedCount / totalProfileVideos * 100;
+                                                Dispatcher.Invoke(() =>
+                                                {
+                                                    TikTokProgressBar.Value = progress;
+                                                    TikTokProgressText.Text = $"Profile: {profileCompletedCount}/{totalProfileVideos} video";
+                                                    AppendTikTokLog($"[✓] Video {profileCompletedCount}/{totalProfileVideos}");
+                                                });
+                                            }
+                                        }
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[✗] Lỗi video {index + 1}: {ex.Message}"));
+                                }
+                                finally
+                                {
+                                    profileSemaphore.Release();
+                                }
+                            }).ToList();
+
+                            await Task.WhenAll(profileDownloadTasks);
+                            
+                            await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[✓] Profile hoàn tất: {profileCompletedCount}/{totalProfileVideos} video"));
+                        });
+                    }
+                    
+                    if (!singleVideoUrls.Any())
+                    {
+                        TikTokProgressBar.Value = 100;
+                        TikTokProgressText.Text = "Hoàn tất profile downloads!";
+                        AppendTikTokLog($"[✓] HOÀN TẤT tải profile!");
+                        MessageBox.Show($"Đã tải xong profile(s)!\nLưu tại: {options.OutputPath}", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
+                }
+
+                // Download single videos with parallel limit
+                if (singleVideoUrls.Any())
+                {
+                    AppendTikTokLog($"[Video] Đang tải {totalCount} video đơn...");
+                    TikTokProgressBar.Value = 0;
+                    TikTokProgressText.Text = $"0/{totalCount} video";
+                    
+                    var semaphore = new System.Threading.SemaphoreSlim(maxConcurrent);
+                    var downloadTasks = singleVideoUrls.Select(async url =>
+                {
+                    await semaphore.WaitAsync(_tiktokCancellationTokenSource.Token);
+                    try
+                    {
+                        await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[↓] Đang tải: {url}"));
+                        
+                        // Use yt-dlp directly for better control
+                        var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                        if (!File.Exists(ytDlpPath))
+                        {
+                            await Dispatcher.InvokeAsync(() => AppendTikTokLog("[Tải] Đang tải yt-dlp..."));
+                            await EnsureYtDlpExists(ytDlpPath);
+                        }
+
+                        var qualityArg = quality switch
+                        {
+                            VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                            VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                            VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                            VideoQuality.AudioOnly => "-f bestaudio",
+                            _ => "-f best"
+                        };
+
+                        // Add limit argument for profile URLs
+                        var limitArg = "";
+                        if (url.Contains("/@") && !url.Contains("/video/"))
+                        {
+                            if (int.TryParse(TikTokLimitBox.Text, out int limit) && limit > 0)
+                            {
+                                limitArg = $"--max-downloads {limit}";
+                            }
+                        }
+
+                        var arguments = $"{qualityArg} {limitArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                        
+                        var startInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = ytDlpPath,
+                            Arguments = arguments,
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            CreateNoWindow = true
+                        };
+
+                        using var process = System.Diagnostics.Process.Start(startInfo);
+                        if (process != null)
+                        {
+                            await process.WaitForExitAsync(_tiktokCancellationTokenSource.Token);
+                            
+                            if (process.ExitCode == 0)
+                            {
+                                lock (lockObj)
+                                {
+                                    completedCount++;
+                                    var progress = (double)completedCount / totalCount * 100;
+                                    Dispatcher.Invoke(() =>
+                                    {
+                                        TikTokProgressBar.Value = progress;
+                                        TikTokProgressText.Text = $"{completedCount}/{totalCount} video";
+                                        AppendTikTokLog($"[✓] Hoàn tất: {url} ({completedCount}/{totalCount})");
+                                    });
+                                }
+                            }
+                            else
+                            {
+                                var error = await process.StandardError.ReadToEndAsync();
+                                await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[✗] Lỗi: {error}"));
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        await Dispatcher.InvokeAsync(() => AppendTikTokLog($"[✗] Lỗi tải {url}: {ex.Message}"));
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
+                }).ToList();
+
+                await Task.WhenAll(downloadTasks);
+
+                TikTokProgressBar.Value = 100;
+                TikTokProgressText.Text = $"{completedCount}/{totalCount} video - Hoàn tất!";
+                AppendTikTokLog($"[✓] HOÀN TẤT! Đã tải {completedCount}/{totalCount} video");
+                
+                MessageBox.Show($"Đã tải xong {completedCount}/{totalCount} video!\nLưu tại: {options.OutputPath}", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                TikTokProgressPanel.Visibility = Visibility.Collapsed;
+                AppendTikTokLog("[✖] Đã hủy bởi người dùng");
+            }
+            catch (Exception ex)
+            {
+                TikTokProgressPanel.Visibility = Visibility.Collapsed;
+                MessageBox.Show($"Lỗi tải xuống:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendTikTokLog($"[✗] Lỗi: {ex.Message}");
+            }
+            finally
+            {
+                TikTokCancelButton.IsEnabled = false;
+                _tiktokCancellationTokenSource?.Dispose();
+                _tiktokCancellationTokenSource = null;
+                
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "⬇️ TẢI NGAY";
+                }
+            }
+        }
+
+        private void TikTokCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_tiktokCancellationTokenSource != null && !_tiktokCancellationTokenSource.IsCancellationRequested)
+            {
+                _tiktokCancellationTokenSource.Cancel();
+                TikTokProgressPanel.Visibility = Visibility.Collapsed;
+                MessageBox.Show("Đã hủy tải xuống!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppendTikTokLog("[✖] Đã hủy bởi người dùng");
+            }
+        }
+
+        private void AppendTikTokLog(string message)
+        {
+            TikTokLogBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}\n");
+            TikTokLogBox.ScrollToEnd();
+        }
+
+        #endregion
+
+        #region === YOUTUBE TAB ===
+
+        private async void YouTubeParse_Click(object sender, RoutedEventArgs e)
+        {
+            string input = YouTubeUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
+            {
+                MessageBox.Show("Vui lòng nhập URL YouTube!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⏳ Đang phân tích...";
+            }
+
+            try
+            {
+                AppendYouTubeLog($"[Phân tích] {input}");
+                
+                // Detect URL type
+                var isPlaylist = input.Contains("playlist?list=") || input.Contains("&list=");
+                var isChannel = input.Contains("/@") || input.Contains("/channel/") || input.Contains("/c/") || input.Contains("/user/");
+                
+                var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                if (!File.Exists(ytDlpPath))
+                {
+                    AppendYouTubeLog("[Tải] Đang tải yt-dlp...");
+                    await EnsureYtDlpExists(ytDlpPath);
+                }
+
+                // Use yt-dlp to get info in JSON format
+                var args = isPlaylist || isChannel ? "-J --flat-playlist" : "-J";
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ytDlpPath,
+                    Arguments = $"{args} \"{input}\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+
+                using var process = System.Diagnostics.Process.Start(startInfo);
+                if (process != null)
+                {
+                    var output = await process.StandardOutput.ReadToEndAsync();
+                    await process.WaitForExitAsync();
+
+                    try
+                    {
+                        // Parse JSON response
+                        var json = System.Text.Json.JsonDocument.Parse(output);
+                        var root = json.RootElement;
+
+                        if (isPlaylist || isChannel)
+                        {
+                            // Playlist or Channel
+                            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : "Playlist";
+                            var videoCount = 0;
+                            
+                            if (root.TryGetProperty("playlist_count", out var countProp))
+                            {
+                                videoCount = countProp.GetInt32();
+                            }
+                            else if (root.TryGetProperty("entries", out var entriesProp))
+                            {
+                                videoCount = entriesProp.GetArrayLength();
+                            }
+
+                            var uploader = root.TryGetProperty("uploader", out var uploaderProp) ? uploaderProp.GetString() : "";
+
+                            YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                            YouTubeVideoTitle.Text = title ?? "Playlist/Channel";
+                            YouTubeVideoAuthor.Text = !string.IsNullOrEmpty(uploader) ? $"👤 {uploader}" : "👤 Unknown";
+                            YouTubeVideoInfo.Text = $"📊 {videoCount} video";
+                            
+                            AppendYouTubeLog($"[✓] Tên: {title}");
+                            AppendYouTubeLog($"[✓] Kênh: {uploader}");
+                            AppendYouTubeLog($"[✓] Tổng số: {videoCount} video");
+                        }
+                        else
+                        {
+                            // Single video
+                            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : "Video";
+                            var uploader = root.TryGetProperty("uploader", out var uploaderProp) ? uploaderProp.GetString() : "Unknown";
+                            var duration = root.TryGetProperty("duration", out var durationProp) ? durationProp.GetInt32() : 0;
+                            var viewCount = root.TryGetProperty("view_count", out var viewProp) ? viewProp.GetInt64() : 0;
+
+                            YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                            YouTubeVideoTitle.Text = title ?? "Video";
+                            YouTubeVideoAuthor.Text = $"👤 {uploader}";
+                            YouTubeVideoInfo.Text = $"⏱️ {TimeSpan.FromSeconds(duration):mm\\:ss} | 👁️ {FormatNumber(viewCount)} views";
+                            
+                            AppendYouTubeLog($"[✓] Tiêu đề: {title}");
+                            AppendYouTubeLog($"[✓] Kênh: {uploader}");
+                            AppendYouTubeLog($"[✓] Thời lượng: {TimeSpan.FromSeconds(duration):mm\\:ss}");
+                            AppendYouTubeLog($"[✓] Lượt xem: {FormatNumber(viewCount)}");
+                        }
+                    }
+                    catch (System.Text.Json.JsonException ex)
+                    {
+                        YouTubeVideoInfoPanel.Visibility = Visibility.Visible;
+                        YouTubeVideoTitle.Text = "Video YouTube";
+                        YouTubeVideoAuthor.Text = "📹 Phát hiện video";
+                        YouTubeVideoInfo.Text = "";
+                        
+                        AppendYouTubeLog($"[Cảnh báo] Không parse được JSON: {ex.Message}");
+                        AppendYouTubeLog("[OK] Có thể tải xuống");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi phân tích:\n{ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendYouTubeLog($"[Lỗi] {ex.Message}");
+            }
+            finally
+            {
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "🔍 Phân tích";
+                }
+            }
+        }
+
+        private async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
+        {
+            string input = YouTubeUrlBox.Text.Trim();
+            if (string.IsNullOrEmpty(input))
+            {
+                MessageBox.Show("Vui lòng nhập URL YouTube!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var btn = sender as System.Windows.Controls.Button;
+            if (btn != null)
+            {
+                btn.IsEnabled = false;
+                btn.Content = "⬇️ ĐANG TẢI...";
+            }
+
+            _youtubeCancellationTokenSource = new CancellationTokenSource();
+            YouTubeProgressPanel.Visibility = Visibility.Visible;
+            YouTubeProgressBar.Value = 0;
+            YouTubeProgressText.Text = "0%";
+            YouTubeCancelButton.IsEnabled = true;
+
+            try
+            {
+                var quality = YouTubeQualityCombo.SelectedIndex switch
+                {
+                    0 => VideoQuality.Best,
+                    1 => VideoQuality.Best,      // 4K -> Best
+                    2 => VideoQuality.Best,      // 2K -> Best
+                    3 => VideoQuality.HD1080,
+                    4 => VideoQuality.HD720,
+                    5 => VideoQuality.SD480,
+                    6 => VideoQuality.SD480,     // 360p -> 480p
+                    7 => VideoQuality.AudioOnly,
+                    _ => VideoQuality.Best
+                };
+
+                var options = new DownloadOptions
+                {
+                    OutputPath = string.IsNullOrEmpty(YouTubeSavePathBox.Text) 
+                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "YouTube")
+                        : YouTubeSavePathBox.Text,
+                    Quality = quality,
+                    DownloadSubtitles = YouTubeSubtitlesCheck.IsChecked == true,
+                    DownloadThumbnail = YouTubeThumbnailCheck.IsChecked == true
+                };
+
+                Directory.CreateDirectory(options.OutputPath);
+
+                int maxConcurrent = 3;
+                if (int.TryParse(YouTubeConcurrentBox.Text, out int concurrent))
+                {
+                    maxConcurrent = Math.Clamp(concurrent, 1, 10);
+                }
+
+                AppendYouTubeLog($"[Bắt đầu] {input}");
+                AppendYouTubeLog($"[Cài đặt] Chất lượng: {quality}, Song song: {maxConcurrent}");
+
+                var urls = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(u => u.Trim())
+                    .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("http"))
+                    .ToList();
+
+                var playlistUrls = urls.Where(u => u.Contains("playlist?list=") || u.Contains("/@") || u.Contains("/channel/")).ToList();
+                var singleVideoUrls = urls.Except(playlistUrls).ToList();
+
+                int completedCount = 0;
+
+                // Handle playlists (simplified version - uses yt-dlp built-in parallel)
+                if (playlistUrls.Any())
+                {
+                    foreach (var url in playlistUrls)
+                    {
+                        AppendYouTubeLog($"[Playlist] {url}");
+                        var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                        
+                        var qualityArg = quality switch
+                        {
+                            VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                            VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                            VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                            VideoQuality.AudioOnly => "-f bestaudio",
+                            _ => "-f best"
+                        };
+
+                        var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
+                        var limitArg = !string.IsNullOrEmpty(YouTubeLimitBox.Text) ? $"--max-downloads {YouTubeLimitBox.Text}" : "";
+                        
+                        var args = $"{qualityArg} {subsArg} {limitArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                        
+                        var psi = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = ytDlpPath,
+                            Arguments = args,
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            CreateNoWindow = true
+                        };
+
+                        using var proc = System.Diagnostics.Process.Start(psi);
+                        if (proc != null)
+                        {
+                            await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
+                            AppendYouTubeLog($"[✓] Playlist hoàn tất");
+                        }
+                    }
+                }
+
+                // Handle single videos
+                if (singleVideoUrls.Any())
+                {
+                    AppendYouTubeLog($"[Video] Tải {singleVideoUrls.Count} video song song...");
+                    YouTubeProgressText.Text = $"0/{singleVideoUrls.Count} video";
+                    
+                    var semaphore = new System.Threading.SemaphoreSlim(maxConcurrent);
+                    var lockObj = new object();
+                    
+                    var tasks = singleVideoUrls.Select(async url =>
+                    {
+                        await semaphore.WaitAsync(_youtubeCancellationTokenSource.Token);
+                        try
+                        {
+                            var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                            
+                            var qualityArg = quality switch
+                            {
+                                VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
+                                VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
+                                VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
+                                VideoQuality.AudioOnly => "-f bestaudio",
+                                _ => "-f best"
+                            };
+
+                            var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
+                            var args = $"{qualityArg} {subsArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                            
+                            var psi = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = ytDlpPath,
+                                Arguments = args,
+                                UseShellExecute = false,
+                                CreateNoWindow = true
+                            };
+
+                            using var proc = System.Diagnostics.Process.Start(psi);
+                            if (proc != null)
+                            {
+                                await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
+                                
+                                if (proc.ExitCode == 0)
+                                {
+                                    lock (lockObj)
+                                    {
+                                        completedCount++;
+                                        var progress = (double)completedCount / singleVideoUrls.Count * 100;
+                                        Dispatcher.Invoke(() =>
+                                        {
+                                            YouTubeProgressBar.Value = progress;
+                                            YouTubeProgressText.Text = $"{completedCount}/{singleVideoUrls.Count} video";
+                                            AppendYouTubeLog($"[✓] {completedCount}/{singleVideoUrls.Count}");
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            semaphore.Release();
+                        }
+                    }).ToList();
+
+                    await Task.WhenAll(tasks);
+                }
+
+                YouTubeProgressBar.Value = 100;
+                YouTubeProgressText.Text = "Hoàn tất!";
+                AppendYouTubeLog($"[✓] HOÀN TẤT!");
+                MessageBox.Show($"Đã tải xong!\nLưu tại: {options.OutputPath}", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+                AppendYouTubeLog("[✖] Đã hủy");
+            }
+            catch (Exception ex)
+            {
+                YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+                MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendYouTubeLog($"[✗] {ex.Message}");
+            }
+            finally
+            {
+                YouTubeCancelButton.IsEnabled = false;
+                _youtubeCancellationTokenSource?.Dispose();
+                _youtubeCancellationTokenSource = null;
+                
+                if (btn != null)
+                {
+                    btn.IsEnabled = true;
+                    btn.Content = "⬇️ TẢI NGAY";
+                }
+            }
+        }
+
+        private void YouTubeCancel_Click(object sender, RoutedEventArgs e)
+        {
+            _youtubeCancellationTokenSource?.Cancel();
+            YouTubeProgressPanel.Visibility = Visibility.Collapsed;
+            AppendYouTubeLog("[✖] Đã hủy");
+        }
+
+        private void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new VistaFolderBrowserDialog();
+            if (dialog.ShowDialog() == true)
+            {
+                YouTubeSavePathBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private void AppendYouTubeLog(string message)
+        {
+            YouTubeLogBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}\n");
+            YouTubeLogBox.ScrollToEnd();
+        }
+
+        #endregion
+
+        private async Task EnsureYtDlpExists(string ytDlpPath)
+        {
+            var toolsDir = Path.GetDirectoryName(ytDlpPath);
+            if (!string.IsNullOrEmpty(toolsDir))
+                Directory.CreateDirectory(toolsDir);
+
+            using var client = new System.Net.Http.HttpClient();
+            var downloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+            
+            var bytes = await client.GetByteArrayAsync(downloadUrl);
+            await File.WriteAllBytesAsync(ytDlpPath, bytes);
+        }
+
+        private string FormatNumber(int number)
+        {
+            if (number >= 1000000)
+                return $"{number / 1000000.0:F1}M";
+            if (number >= 1000)
+                return $"{number / 1000.0:F1}K";
+            return number.ToString();
+        }
     }
 
     #region View Models

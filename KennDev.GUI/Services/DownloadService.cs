@@ -16,12 +16,13 @@ namespace KennDev.VideoTools.Services
     public class DownloadService
     {
         private readonly string _ytDlpPath;
-        private readonly string _bbdownPath;
+        private readonly BilibiliDownloadService _bilibiliService;
         private readonly string _ffmpegPath;
         private readonly ConcurrentQueue<DownloadTask> _downloadQueue;
         private readonly ConcurrentDictionary<string, DownloadTask> _activeTasks;
         private bool _isProcessingQueue;
         private int _maxConcurrentDownloads = 3;
+        private readonly SemaphoreSlim _ytDlpDownloadLock = new SemaphoreSlim(1, 1);
 
         public event EventHandler<DownloadProgressEventArgs>? ProgressChanged;
         public event EventHandler<DownloadCompletedEventArgs>? DownloadCompleted;
@@ -30,10 +31,22 @@ namespace KennDev.VideoTools.Services
         public DownloadService(string basePath)
         {
             _ytDlpPath = Path.Combine(basePath, "tools", "yt-dlp.exe");
-            _bbdownPath = Path.Combine(basePath, "BBDown.exe");
+            _bilibiliService = new BilibiliDownloadService();
             _ffmpegPath = Path.Combine(basePath, "ffmpeg", "ffmpeg.exe");
             _downloadQueue = new ConcurrentQueue<DownloadTask>();
             _activeTasks = new ConcurrentDictionary<string, DownloadTask>();
+            
+            // Hook events từ BilibiliDownloadService
+            _bilibiliService.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
+        }
+
+        /// <summary>
+        /// Đặt số lượng tải xuống đồng thời
+        /// </summary>
+        public void SetMaxConcurrentDownloads(int max)
+        {
+            if (max >= 1 && max <= 10)
+                _maxConcurrentDownloads = max;
         }
 
         /// <summary>
@@ -162,18 +175,20 @@ namespace KennDev.VideoTools.Services
         }
 
         /// <summary>
-        /// Tải với BBDown (Bilibili)
+        /// Tải với BilibiliDownloadService (Bilibili)
         /// </summary>
         private async Task DownloadWithBBDownAsync(DownloadTask task)
         {
-            var args = new StringBuilder();
-            args.Append($"\"{task.Url}\"");
-            args.Append($" --work-dir \"{task.Options.OutputPath}\"");
-            
-            if (!string.IsNullOrEmpty(_ffmpegPath) && File.Exists(_ffmpegPath))
-                args.Append($" --ffmpeg-path \"{_ffmpegPath}\"");
+            var options = new Models.BilibiliDownloadOptions
+            {
+                VideoCodec = task.Options.PreferredCodec ?? "hevc",
+                DownloadDanmaku = false,
+                SkipSubtitle = !task.Options.DownloadSubtitles, // Invert logic
+                DownloadCover = task.Options.DownloadThumbnail,
+                SkipMux = false
+            };
 
-            await RunProcessAsync(_bbdownPath, args.ToString(), task);
+            await _bilibiliService.DownloadAsync(task.Url, task.Options.OutputPath, options, CancellationToken.None);
         }
 
         /// <summary>
@@ -237,18 +252,31 @@ namespace KennDev.VideoTools.Services
             if (File.Exists(_ytDlpPath))
                 return;
 
-            LogMessage?.Invoke(this, "[Setup] Đang tải yt-dlp...");
-            
-            var toolsDir = Path.GetDirectoryName(_ytDlpPath)!;
-            Directory.CreateDirectory(toolsDir);
+            // Sử dụng lock để đảm bảo chỉ 1 thread download yt-dlp
+            await _ytDlpDownloadLock.WaitAsync();
+            try
+            {
+                // Check lại sau khi có lock
+                if (File.Exists(_ytDlpPath))
+                    return;
 
-            using var client = new System.Net.Http.HttpClient();
-            var downloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-            
-            var bytes = await client.GetByteArrayAsync(downloadUrl);
-            await File.WriteAllBytesAsync(_ytDlpPath, bytes);
-            
-            LogMessage?.Invoke(this, "[Setup] ✓ Đã tải yt-dlp thành công!");
+                LogMessage?.Invoke(this, "[Setup] Đang tải yt-dlp...");
+                
+                var toolsDir = Path.GetDirectoryName(_ytDlpPath)!;
+                Directory.CreateDirectory(toolsDir);
+
+                using var client = new System.Net.Http.HttpClient();
+                var downloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+                
+                var bytes = await client.GetByteArrayAsync(downloadUrl);
+                await File.WriteAllBytesAsync(_ytDlpPath, bytes);
+                
+                LogMessage?.Invoke(this, "[Setup] ✓ Đã tải yt-dlp thành công!");
+            }
+            finally
+            {
+                _ytDlpDownloadLock.Release();
+            }
         }
 
         /// <summary>
