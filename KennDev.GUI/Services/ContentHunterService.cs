@@ -1260,51 +1260,199 @@ namespace KennDev.VideoTools.Services
             
             // Đếm số ký tự Trung Quốc
             int chineseCount = 0;
+            int totalChars = 0;
+            
             foreach (char c in text)
             {
-                // Unicode range cho tiếng Trung: 4E00-9FFF (CJK Unified Ideographs)
-                if (c >= 0x4E00 && c <= 0x9FFF)
+                // Bỏ qua khoảng trắng và ký tự đặc biệt
+                if (!char.IsWhiteSpace(c) && !char.IsPunctuation(c))
                 {
-                    chineseCount++;
+                    totalChars++;
+                    // Unicode range cho tiếng Trung: 4E00-9FFF (CJK Unified Ideographs)
+                    if (c >= 0x4E00 && c <= 0x9FFF)
+                    {
+                        chineseCount++;
+                    }
                 }
             }
 
             // Nếu > 30% là tiếng Trung thì coi như là tiếng Trung
-            return (double)chineseCount / text.Length > 0.3;
+            return totalChars > 0 && (double)chineseCount / totalChars > 0.3;
         }
 
         /// <summary>
         /// Dịch text sang tiếng Trung (Simplified Chinese)
-        /// Sử dụng Google Translate miễn phí
+        /// Sử dụng nhiều API miễn phí với fallback
         /// </summary>
         private async Task<string> TranslateToChineseAsync(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return text;
 
+            LogMessage?.Invoke(this, $"[Dịch] 🔄 Đang dịch: \"{text}\"");
+
+            // Thử Google Translate trước
             try
             {
-                var encodedText = HttpUtility.UrlEncode(text);
-                // sl=auto: tự động detect ngôn ngữ nguồn
-                // tl=zh-CN: dịch sang tiếng Trung giản thể
-                var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={encodedText}";
-
-                var response = await _httpClient.GetStringAsync(url);
-                
-                // Parse response: [[["translated","original",null,null,x]],null,"vi"]
-                var translated = ParseGoogleTranslateResponse(response);
-                
+                var translated = await TranslateViaGoogleAsync(text);
                 if (!string.IsNullOrEmpty(translated) && translated != text)
                 {
+                    LogMessage?.Invoke(this, $"[Dịch] ✓ Google Translate: \"{translated}\"");
                     return translated;
                 }
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[Translate] ⚠️ Lỗi dịch: {ex.Message}");
+                LogMessage?.Invoke(this, $"[Dịch] ⚠️ Google Translate lỗi: {ex.Message}");
             }
 
-            // Fallback: trả về text gốc nếu dịch lỗi
+            // Fallback 1: MyMemory API
+            try
+            {
+                var translated = await TranslateViaMyMemoryAsync(text);
+                if (!string.IsNullOrEmpty(translated) && translated != text)
+                {
+                    LogMessage?.Invoke(this, $"[Dịch] ✓ MyMemory: \"{translated}\"");
+                    return translated;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[Dịch] ⚠️ MyMemory lỗi: {ex.Message}");
+            }
+
+            // Fallback 2: Sử dụng từ điển cơ bản
+            var basicTranslation = GetBasicTranslation(text);
+            if (!string.IsNullOrEmpty(basicTranslation))
+            {
+                LogMessage?.Invoke(this, $"[Dịch] ✓ Từ điển cơ bản: \"{basicTranslation}\"");
+                return basicTranslation;
+            }
+
+            // Nếu tất cả đều fail, trả về text gốc
+            LogMessage?.Invoke(this, $"[Dịch] ⚠️ Không thể dịch, sử dụng từ khóa gốc");
             return text;
+        }
+
+        /// <summary>
+        /// Google Translate API
+        /// </summary>
+        private async Task<string> TranslateViaGoogleAsync(string text)
+        {
+            var encodedText = HttpUtility.UrlEncode(text);
+            // sl=auto: tự động detect ngôn ngữ nguồn
+            // tl=zh-CN: dịch sang tiếng Trung giản thể
+            var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={encodedText}";
+
+            var response = await _httpClient.GetStringAsync(url);
+            return ParseGoogleTranslateResponse(response);
+        }
+
+        /// <summary>
+        /// MyMemory Translation API (miễn phí, không cần key)
+        /// </summary>
+        private async Task<string> TranslateViaMyMemoryAsync(string text)
+        {
+            var encodedText = HttpUtility.UrlEncode(text);
+            // MyMemory API endpoint (1000 words/day miễn phí)
+            var url = $"https://api.mymemory.translated.net/get?q={encodedText}&langpair=vi|zh-CN";
+
+            var response = await _httpClient.GetStringAsync(url);
+            var json = JsonDocument.Parse(response);
+            
+            if (json.RootElement.TryGetProperty("responseData", out var data))
+            {
+                if (data.TryGetProperty("translatedText", out var translated))
+                {
+                    return translated.GetString() ?? text;
+                }
+            }
+
+            return text;
+        }
+
+        /// <summary>
+        /// Từ điển cơ bản cho các từ khóa phổ biến
+        /// </summary>
+        private static string GetBasicTranslation(string text)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                // Chủ đề phổ biến
+                ["ẩm thực"] = "美食",
+                ["du lịch"] = "旅游",
+                ["âm nhạc"] = "音乐",
+                ["game"] = "游戏",
+                ["thể thao"] = "体育",
+                ["thời trang"] = "时尚",
+                ["công nghệ"] = "科技",
+                ["làm đẹp"] = "美容",
+                ["học tập"] = "学习",
+                ["giải trí"] = "娱乐",
+                ["phim ảnh"] = "电影",
+                ["động vật"] = "动物",
+                ["hài hước"] = "搞笑",
+                ["tin tức"] = "新闻",
+                ["review"] = "评测",
+                ["vlog"] = "日常",
+                ["dancing"] = "舞蹈",
+                ["nhảy múa"] = "舞蹈",
+                ["ca sĩ"] = "歌手",
+                ["diễn viên"] = "演员",
+                ["streamer"] = "主播",
+                ["makeup"] = "化妆",
+                ["trang điểm"] = "化妆",
+                ["nấu ăn"] = "做饭",
+                ["vẽ"] = "绘画",
+                ["nhiếp ảnh"] = "摄影",
+                ["xe"] = "汽车",
+                ["moto"] = "摩托",
+                ["smartphone"] = "智能手机",
+                ["laptop"] = "笔记本",
+                ["ai"] = "人工智能",
+                ["anime"] = "动漫",
+                ["cosplay"] = "角色扮演",
+                ["funny"] = "搞笑",
+                ["cute"] = "可爱",
+                ["viral"] = "病毒式传播",
+                ["trend"] = "趋势",
+                ["hot"] = "热门",
+                
+                // Từ khóa hành động
+                ["cách"] = "如何",
+                ["làm"] = "做",
+                ["học"] = "学",
+                ["top"] = "排行",
+                ["best"] = "最好",
+                ["mới"] = "新",
+                ["hay"] = "好",
+                ["đẹp"] = "美",
+                ["ngon"] = "好吃",
+            };
+
+            // Thử tìm exact match
+            if (dict.TryGetValue(text, out var translation))
+            {
+                return translation;
+            }
+
+            // Thử tìm partial match (từng từ)
+            var words = text.ToLower().Split(new[] { ' ', ',', '.', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+            var translatedWords = new List<string>();
+            
+            foreach (var word in words)
+            {
+                if (dict.TryGetValue(word, out var wordTranslation))
+                {
+                    translatedWords.Add(wordTranslation);
+                }
+            }
+
+            if (translatedWords.Count > 0)
+            {
+                return string.Join(" ", translatedWords);
+            }
+
+            return "";
         }
 
         /// <summary>
