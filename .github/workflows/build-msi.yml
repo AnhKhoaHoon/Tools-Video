@@ -105,8 +105,8 @@ jobs:
     - name: Build MSI
       shell: pwsh
       run: |
-        `$version = "${{ github.ref_name }}" -replace 'v', ''
-        wix build Product.wxs -out "KennDev-VideoTools-`$version-Setup.msi"
+        $version = "${{ github.ref_name }}" -replace 'v', ''
+        wix build Product.wxs -out "KennDev-VideoTools-$version-Setup.msi"
         
     - name: Upload MSI to Release
       uses: softprops/action-gh-release@v1
@@ -116,4 +116,4 @@ jobs:
         draft: false
         prerelease: false
       env:
-        GITHUB_TOKEN: `${{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
