@@ -1,0 +1,81 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*' # Trigger khi push tag vd: v1.0.0, v1.1.0
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '9.0.x'
+        
+    - name: Restore dependencies
+      run: dotnet restore
+      
+    - name: Build GUI Project
+      run: dotnet build KennDev.GUI/KennDev.GUI.csproj --configuration Release --no-restore
+      
+    - name: Publish as Single EXE (Self-Contained)
+      run: |
+        dotnet publish KennDev.GUI/KennDev.GUI.csproj `
+          --configuration Release `
+          --runtime win-x64 `
+          --self-contained true `
+          --output ./publish `
+          /p:PublishSingleFile=true `
+          /p:IncludeNativeLibrariesForSelfExtract=true `
+          /p:EnableCompressionInSingleFile=true
+          
+    - name: Create Archive
+      run: |
+        $version = "${{ github.ref_name }}" -replace 'v', ''
+        Compress-Archive -Path ./publish/* -DestinationPath "KennDev-VideoTools-$version-win-x64.zip"
+        
+    - name: Get Release Notes
+      id: release_notes
+      run: |
+        $version = "${{ github.ref_name }}"
+        $notes = @"
+        # KennDev Video Tools $version
+        
+        ## 🎬 Tính năng
+        - 📥 Tải video từ YouTube, TikTok, Douyin, Bilibili, Facebook
+        - 🎯 Content Hunter - Săn video viral để re-up
+        - ✂️ Video Editor với AI Tools
+        - 🎬 Auto Review - Tự động tạo video review
+        - 📊 Phân tích xu hướng
+        
+        ## 📦 Cài đặt
+        1. Tải file zip bên dưới
+        2. Giải nén
+        3. Chạy `KennDev.VideoTools.exe`
+        
+        ## ⚙️ Yêu cầu hệ thống
+        - Windows 10/11 (x64)
+        - .NET 9.0 Runtime (đã tích hợp sẵn)
+        - Kết nối internet
+        
+        ## 🐛 Sửa lỗi & cải tiến
+        Xem chi tiết trong commit history.
+        "@
+        $notes | Out-File -FilePath release_notes.txt -Encoding UTF8
+        
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v1
+      with:
+        body_path: release_notes.txt
+        files: |
+          KennDev-VideoTools-*.zip
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
