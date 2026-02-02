@@ -1,9 +1,10 @@
 name: Build MSI Installer
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch: # Manual trigger only - WiX v4 needs more configuration
+  # push:
+  #   tags:
+  #     - 'v*'
 
 jobs:
   build-msi:
