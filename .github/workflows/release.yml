@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*' # Trigger khi push tag vd: v1.0.0, v1.1.0
 
+permissions:
+  contents: write
+
 jobs:
   build-and-release:
     runs-on: windows-latest
