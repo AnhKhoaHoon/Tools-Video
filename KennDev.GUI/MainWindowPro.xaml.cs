@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
 
@@ -102,8 +103,26 @@ namespace KennDev.VideoTools
             HuntedVideosList.ItemsSource = HuntedVideos;
             OutputPathTextBox.Text = _outputPath;
 
+            // Initialize WebView2
+            InitializeWebView2Async();
+
             // Load trending keywords on startup
             _ = LoadTrendingKeywordsAsync();
+        }
+
+        private async void InitializeWebView2Async()
+        {
+            try
+            {
+                await VideoPreviewBrowser.EnsureCoreWebView2Async();
+                // Disable context menu and dev tools for cleaner experience
+                VideoPreviewBrowser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                VideoPreviewBrowser.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WebView2 init error: {ex.Message}");
+            }
         }
 
         #region 🎯 Hunter Tab Events
@@ -151,16 +170,22 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"🎯 Đang săn video: {keyword}...";
+            HunterStatusText.Text = $"🎯 Đang săn video: {keyword}...";
             HuntedVideos.Clear();
+            
+            // Reset preview
+            VideoPlaceholder.Visibility = Visibility.Visible;
+            VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+            VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+            PreviewVideoTitle.Text = "Chọn video để xem";
 
             try
             {
                 // Build options
                 var options = new HuntOptions
                 {
-                    MinViews = long.Parse((MinViewsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "100000"),
-                    MaxResults = int.Parse((MaxResultsCombo.SelectedItem as ComboBoxItem)?.Content?.ToString()?.Split(' ')[0] ?? "20"),
+                    MinViews = long.Parse((MinViewsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "1000"),
+                    MaxResults = int.Parse((MaxResultsCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "20"),
                     Platforms = new List<string>()
                 };
 
@@ -177,12 +202,18 @@ namespace KennDev.VideoTools
                     HuntedVideos.Add(video);
                 }
 
-                HuntResultCount.Text = $" ({result.Videos.Count} video)";
-                StatusText.Text = $"✓ Đã săn được {result.Videos.Count} video viral!";
+                HuntResultCount.Text = $" ({result.Videos.Count})";
+                HunterStatusText.Text = $"✅ Tìm thấy {result.Videos.Count} video viral!";
+                
+                // Auto select first video for preview
+                if (HuntedVideos.Count > 0)
+                {
+                    HuntedVideosList.SelectedIndex = 0;
+                }
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                HunterStatusText.Text = $"❌ Lỗi: {ex.Message}";
                 MessageBox.Show($"Lỗi: {ex.Message}", "Lỗi");
             }
         }
@@ -193,15 +224,15 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    StatusText.Text = $"📥 Đang tải: {video.Title}...";
-                    var path = await _contentHunter.DownloadVideoAsync(video, _outputPath);
-                    StatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
+                    HunterStatusText.Text = $"📥 Đang tải: {video.Title}...";
+                    var path = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
+                    HunterStatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
                     
                     System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
                 }
                 catch (Exception ex)
                 {
-                    StatusText.Text = $"❌ Lỗi tải: {ex.Message}";
+                    HunterStatusText.Text = $"❌ Lỗi tải: {ex.Message}";
                 }
             }
         }
@@ -222,7 +253,350 @@ namespace KennDev.VideoTools
         private void UpdateSelectedCount()
         {
             var count = HuntedVideosList.SelectedItems.Count;
-            SelectedHuntedCount.Text = $" ({count} đã chọn)";
+            SelectedHuntedCount.Text = $" ({count})";
+        }
+
+        // Video Preview - Selected video tracking
+        private HuntedVideo? _currentPreviewVideo;
+        // Note: _videoTimer and _isDraggingSlider are defined at class level
+
+        private void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateSelectedCount();
+            
+            // Load preview for first selected video
+            if (HuntedVideosList.SelectedItem is HuntedVideo video)
+            {
+                LoadVideoPreview(video);
+            }
+        }
+
+        private void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // Double-click để xem video fullscreen trong browser
+            if (HuntedVideosList.SelectedItem is HuntedVideo video)
+            {
+                OpenInBrowser_Click(sender, new RoutedEventArgs());
+            }
+        }
+
+        private async void LoadVideoPreview(HuntedVideo video)
+        {
+            _currentPreviewVideo = video;
+            
+            // Update UI info
+            PreviewVideoTitle.Text = video.Title;
+            PreviewAuthor.Text = video.Author;
+            PreviewPlatform.Text = video.Platform;
+            PreviewViews.Text = video.ViewsDisplay + " views";
+            PreviewDescription.Text = video.Description ?? "";
+            
+            // Hide placeholder
+            VideoPlaceholder.Visibility = Visibility.Collapsed;
+            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            
+            // Dùng WebView2 để embed video từ các platform
+            try
+            {
+                // Ensure WebView2 is initialized
+                if (VideoPreviewBrowser.CoreWebView2 == null)
+                {
+                    await VideoPreviewBrowser.EnsureCoreWebView2Async();
+                }
+                
+                string embedUrl = GetEmbedUrl(video);
+                
+                VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+                VideoPreviewBrowser.Visibility = Visibility.Visible;
+                
+                if (!string.IsNullOrEmpty(embedUrl))
+                {
+                    // Navigate directly to embed URL
+                    VideoPreviewBrowser.Source = new Uri(embedUrl);
+                }
+                else
+                {
+                    // Show fallback HTML
+                    string html = GenerateFallbackHtml(video);
+                    VideoPreviewBrowser.NavigateToString(html);
+                }
+                
+                VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                HunterStatusText.Text = $"Đang xem: {video.Title}";
+            }
+            catch (Exception ex)
+            {
+                VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                VideoPlaceholder.Visibility = Visibility.Visible;
+                HunterStatusText.Text = $"Không thể tải preview: {ex.Message}";
+            }
+        }
+
+        private string GetEmbedUrl(HuntedVideo video)
+        {
+            switch (video.Platform.ToLower())
+            {
+                case "youtube":
+                    var ytMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? "", @"(?:v=|youtu\.be/)([^&\?]+)");
+                    if (ytMatch.Success)
+                    {
+                        return $"https://www.youtube.com/embed/{ytMatch.Groups[1].Value}?autoplay=1&rel=0";
+                    }
+                    break;
+                    
+                case "bilibili":
+                    var bvMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? video.VideoId ?? "", @"(BV\w+)");
+                    if (bvMatch.Success)
+                    {
+                        return $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
+                    }
+                    break;
+            }
+            return "";
+        }
+
+        private string GenerateFallbackHtml(HuntedVideo video)
+        {
+            return $@"
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset='utf-8'>
+                    <style>
+                        body {{ 
+                            background: #12121A; 
+                            color: white; 
+                            font-family: 'Segoe UI', Arial, sans-serif; 
+                            display: flex; 
+                            flex-direction: column; 
+                            align-items: center; 
+                            justify-content: center; 
+                            height: 100vh; 
+                            margin: 0; 
+                        }}
+                        .icon {{ font-size: 64px; opacity: 0.5; margin-bottom: 20px; }}
+                        .message {{ color: #888; font-size: 14px; margin-bottom: 20px; }}
+                        a {{ 
+                            color: #FB7299; 
+                            text-decoration: none; 
+                            padding: 12px 28px; 
+                            border: 2px solid #FB7299; 
+                            border-radius: 8px; 
+                            font-size: 14px;
+                            transition: all 0.3s;
+                        }}
+                        a:hover {{ 
+                            background: #FB7299; 
+                            color: white; 
+                        }}
+                    </style>
+                </head>
+                <body>
+                    <div class='icon'>🎬</div>
+                    <p class='message'>{video.Platform} không hỗ trợ embed trực tiếp</p>
+                    <a href='{video.VideoUrl}' target='_blank'>🔗 Mở trong trình duyệt</a>
+                </body>
+                </html>";
+        }
+
+        private void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
+            {
+                VideoProgressSlider.Maximum = VideoPreviewPlayer.NaturalDuration.TimeSpan.TotalSeconds;
+                VideoTotalTime.Text = FormatTimeSpan(VideoPreviewPlayer.NaturalDuration.TimeSpan);
+            }
+            VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+            
+            // Start timer for progress update - reuse existing timer
+            _videoTimer.Start();
+        }
+
+        private void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            PlayPauseButton.Content = "▶";
+            _videoTimer?.Stop();
+            VideoPreviewPlayer.Position = TimeSpan.Zero;
+        }
+
+        // Note: VideoTimer_Tick is defined elsewhere and shared
+
+        private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible)
+            {
+                // Browser đang hiển thị - không thể control trực tiếp
+                HunterStatusText.Text = "Sử dụng controls của player để phát/dừng";
+                return;
+            }
+
+            if (VideoPreviewPlayer.Source == null) return;
+
+            if (PlayPauseButton.Content.ToString() == "▶")
+            {
+                VideoPreviewPlayer.Play();
+                PlayPauseButton.Content = "⏸";
+            }
+            else
+            {
+                VideoPreviewPlayer.Pause();
+                PlayPauseButton.Content = "▶";
+            }
+        }
+
+        private void VideoRewind_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewPlayer.Source != null)
+            {
+                var newPos = VideoPreviewPlayer.Position - TimeSpan.FromSeconds(10);
+                VideoPreviewPlayer.Position = newPos < TimeSpan.Zero ? TimeSpan.Zero : newPos;
+            }
+        }
+
+        private void VideoForward_Click(object sender, RoutedEventArgs e)
+        {
+            if (VideoPreviewPlayer.Source != null && VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
+            {
+                var newPos = VideoPreviewPlayer.Position + TimeSpan.FromSeconds(10);
+                var maxPos = VideoPreviewPlayer.NaturalDuration.TimeSpan;
+                VideoPreviewPlayer.Position = newPos > maxPos ? maxPos : newPos;
+            }
+        }
+
+        private void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = true;
+        }
+
+        private void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            _isDraggingSlider = false;
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Position = TimeSpan.FromSeconds(VideoProgressSlider.Value);
+            }
+        }
+
+        private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (VideoPreviewPlayer != null)
+            {
+                VideoPreviewPlayer.Volume = VolumeSlider.Value;
+                MuteButton.Content = VolumeSlider.Value == 0 ? "🔇" : "🔊";
+            }
+        }
+
+        private void MuteButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (VolumeSlider.Value > 0)
+            {
+                VolumeSlider.Tag = VolumeSlider.Value; // Store previous value
+                VolumeSlider.Value = 0;
+            }
+            else
+            {
+                VolumeSlider.Value = VolumeSlider.Tag is double prev ? prev : 0.7;
+            }
+        }
+
+        private void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (VideoPreviewPlayer != null && PlaybackSpeedCombo.SelectedItem is ComboBoxItem item)
+            {
+                if (double.TryParse(item.Tag?.ToString(), out double speed))
+                {
+                    VideoPreviewPlayer.SpeedRatio = speed;
+                }
+            }
+        }
+
+        private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo != null && !string.IsNullOrEmpty(_currentPreviewVideo.VideoUrl))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = _currentPreviewVideo.VideoUrl,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    HunterStatusText.Text = $"Không thể mở: {ex.Message}";
+                }
+            }
+        }
+
+        private async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo == null)
+            {
+                MessageBox.Show("Vui lòng chọn video để tải!", "Lỗi");
+                return;
+            }
+
+            try
+            {
+                HunterStatusText.Text = $"📥 Đang tải: {_currentPreviewVideo.Title}...";
+                var path = await _contentHunter.DownloadVideoAsync(_currentPreviewVideo, _outputPath!);
+                HunterStatusText.Text = $"✓ Đã tải: {Path.GetFileName(path)}";
+                
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+            }
+            catch (Exception ex)
+            {
+                HunterStatusText.Text = $"❌ Lỗi tải: {ex.Message}";
+            }
+        }
+
+        private async void DownloadAndProcessPreview_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPreviewVideo == null)
+            {
+                MessageBox.Show("Vui lòng chọn video để xử lý!", "Lỗi");
+                return;
+            }
+
+            var video = _currentPreviewVideo;
+            try
+            {
+                // 1. Download
+                HunterStatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
+                var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
+
+                // 2. Transcribe (STT)
+                HunterStatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
+                var transcript = await _aiService.SpeechToTextAsync(videoPath, new TranscriptionOptions { Model = "base" });
+
+                // 3. Translate to Vietnamese
+                HunterStatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
+                var translatedText = await _translator.TranslateAsync(transcript.FullText, "vi");
+
+                // 4. Generate Vietnamese voice
+                HunterStatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
+                var voicePath = Path.ChangeExtension(videoPath, "_vi_voice.mp3");
+                await _aiService.TextToSpeechAsync(translatedText, voicePath, new VoiceOptions { Voice = "vi-VN-HoaiMyNeural" });
+
+                // 5. Replace audio in video
+                var outputPath = Path.ChangeExtension(videoPath, "_vi.mp4");
+                await _videoEditor.ReplaceAudioAsync(videoPath, voicePath, outputPath);
+
+                HunterStatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{outputPath}\"");
+            }
+            catch (Exception ex)
+            {
+                HunterStatusText.Text = $"❌ Lỗi xử lý: {ex.Message}";
+            }
+        }
+
+        private string FormatTimeSpan(TimeSpan ts)
+        {
+            return ts.Hours > 0 
+                ? ts.ToString(@"h\:mm\:ss") 
+                : ts.ToString(@"m\:ss");
         }
 
         private async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
@@ -234,19 +608,19 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"📥 Đang tải {selected.Count} video...";
+            HunterStatusText.Text = $"📥 Đang tải {selected.Count} video...";
 
             try
             {
-                var paths = await _contentHunter.DownloadBatchAsync(selected, _outputPath);
-                StatusText.Text = $"✓ Đã tải {paths.Count}/{selected.Count} video!";
+                var paths = await _contentHunter.DownloadBatchAsync(selected, _outputPath!);
+                HunterStatusText.Text = $"✓ Đã tải {paths.Count}/{selected.Count} video!";
                 
                 if (paths.Count > 0)
                     System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(paths[0]) ?? _outputPath!);
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"❌ Lỗi: {ex.Message}";
+                HunterStatusText.Text = $"❌ Lỗi: {ex.Message}";
             }
         }
 
@@ -259,26 +633,26 @@ namespace KennDev.VideoTools
                 return;
             }
 
-            StatusText.Text = $"🚀 Đang xử lý tự động {selected.Count} video...";
+            HunterStatusText.Text = $"🚀 Đang xử lý tự động {selected.Count} video...";
 
             foreach (var video in selected)
             {
                 try
                 {
                     // 1. Download
-                    StatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
-                    var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath);
+                    HunterStatusText.Text = $"📥 [1/4] Tải: {video.Title}...";
+                    var videoPath = await _contentHunter.DownloadVideoAsync(video, _outputPath!);
 
                     // 2. Transcribe (STT)
-                    StatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
+                    HunterStatusText.Text = $"🎤 [2/4] Nhận dạng giọng nói...";
                     var transcript = await _aiService.SpeechToTextAsync(videoPath, new TranscriptionOptions { Model = "base" });
 
                     // 3. Translate to Vietnamese
-                    StatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
+                    HunterStatusText.Text = $"🌐 [3/4] Dịch sang tiếng Việt...";
                     var translatedText = await _translator.TranslateAsync(transcript.FullText, "vi");
 
                     // 4. Generate Vietnamese voice
-                    StatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
+                    HunterStatusText.Text = $"🎙️ [4/4] Tạo voice tiếng Việt...";
                     var voicePath = Path.ChangeExtension(videoPath, "_vi_voice.mp3");
                     await _aiService.TextToSpeechAsync(translatedText, voicePath, new VoiceOptions { Voice = "vi-VN-HoaiMyNeural" });
 
@@ -286,7 +660,7 @@ namespace KennDev.VideoTools
                     var outputPath = Path.ChangeExtension(videoPath, "_vi.mp4");
                     await _videoEditor.ReplaceAudioAsync(videoPath, voicePath, outputPath);
 
-                    StatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
+                    HunterStatusText.Text = $"✓ Đã xử lý xong: {video.Title}";
                 }
                 catch (Exception ex)
                 {
@@ -294,7 +668,7 @@ namespace KennDev.VideoTools
                 }
             }
 
-            StatusText.Text = $"✓ Đã xử lý xong {selected.Count} video!";
+            HunterStatusText.Text = $"✓ Đã xử lý xong {selected.Count} video!";
             System.Diagnostics.Process.Start("explorer.exe", _outputPath!);
         }
 
@@ -610,7 +984,7 @@ namespace KennDev.VideoTools
                 _videoTimer.Start();
                 
                 // Hide placeholder, show video
-                VideoPlaceholder.Visibility = Visibility.Collapsed;
+                EditorVideoPlaceholder.Visibility = Visibility.Collapsed;
                 VideoInfoOverlay.Visibility = Visibility.Visible;
                 VideoInfoText.Text = $"📁 {Path.GetFileName(path)}";
                 
