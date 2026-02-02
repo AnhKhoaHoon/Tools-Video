@@ -373,16 +373,26 @@ namespace KennDev.VideoTools
         {
             _currentPreviewVideo = video;
             
+            // Show loading immediately
+            VideoPlaceholder.Visibility = Visibility.Collapsed;
+            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+            VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+            
             // Update UI info
             PreviewVideoTitle.Text = video.Title;
             PreviewAuthor.Text = video.Author;
             PreviewPlatform.Text = video.Platform;
             PreviewViews.Text = video.ViewsDisplay + " views";
             PreviewDescription.Text = video.Description ?? "";
+            HunterStatusText.Text = $"⏳ Đang tải: {video.Title}...";
             
-            // Hide placeholder
-            VideoPlaceholder.Visibility = Visibility.Collapsed;
-            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            // Quick stop previous player
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Stop();
+                VideoPreviewPlayer.Source = null;
+            }
             
             try
             {
@@ -399,7 +409,7 @@ namespace KennDev.VideoTools
                         VideoPreviewPlayer.Play();
                         
                         VideoLoadingIndicator.Visibility = Visibility.Collapsed;
-                        HunterStatusText.Text = $"Đang phát: {video.Title}";
+                        HunterStatusText.Text = $"▶ Đang phát: {video.Title}";
                         return;
                     }
                 }
@@ -418,13 +428,13 @@ namespace KennDev.VideoTools
                 VideoPreviewBrowser.NavigateToString(embedHtml);
                 
                 VideoLoadingIndicator.Visibility = Visibility.Collapsed;
-                HunterStatusText.Text = $"Đang xem: {video.Title}";
+                HunterStatusText.Text = $"▶ Đang xem: {video.Title}";
             }
             catch (Exception ex)
             {
                 VideoLoadingIndicator.Visibility = Visibility.Collapsed;
                 VideoPlaceholder.Visibility = Visibility.Visible;
-                HunterStatusText.Text = $"Không thể tải preview: {ex.Message}";
+                HunterStatusText.Text = $"❌ Không thể tải preview: {ex.Message}";
             }
         }
 
@@ -488,8 +498,87 @@ namespace KennDev.VideoTools
                     var bvMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? video.VideoId ?? "", @"(BV\w+)");
                     if (bvMatch.Success)
                     {
-                        embedUrl = $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
-                        canEmbed = true;
+                        // Create wrapper HTML with player control API
+                        return $@"
+                            <!DOCTYPE html>
+                            <html>
+                            <head>
+                                <meta charset='utf-8'>
+                                <meta name='viewport' content='width=device-width, initial-scale=1'>
+                                <style>
+                                    * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+                                    html, body {{ 
+                                        width: 100%; 
+                                        height: 100%; 
+                                        background: #000; 
+                                        overflow: hidden; 
+                                    }}
+                                    iframe {{ 
+                                        width: 100%; 
+                                        height: 100%; 
+                                        border: none; 
+                                        display: block;
+                                    }}
+                                </style>
+                                <script>
+                                    let player;
+                                    let isPlaying = true;
+                                    
+                                    window.addEventListener('load', function() {{
+                                        player = document.querySelector('iframe');
+                                        
+                                        // Create global control functions
+                                        window.togglePlayPause = function() {{
+                                            if (!player) return;
+                                            try {{
+                                                // Send postMessage to Bilibili player
+                                                if (isPlaying) {{
+                                                    player.contentWindow.postMessage({{event: 'command', func: 'pauseVideo'}}, '*');
+                                                }} else {{
+                                                    player.contentWindow.postMessage({{event: 'command', func: 'playVideo'}}, '*');
+                                                }}
+                                                isPlaying = !isPlaying;
+                                            }} catch(e) {{
+                                                console.error('Toggle play/pause failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.seekTo = function(seconds) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'seekTo', args: [seconds]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Seek failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.setVolume = function(volume) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'setVolume', args: [volume * 100]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Set volume failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.setPlaybackRate = function(rate) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'setPlaybackRate', args: [rate]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Set playback rate failed:', e);
+                                            }}
+                                        }};
+                                    }});
+                                </script>
+                            </head>
+                            <body>
+                                <iframe src='https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1' 
+                                        allowfullscreen 
+                                        allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+                                        referrerpolicy='strict-origin-when-cross-origin'></iframe>
+                            </body>
+                            </html>";
                     }
                     break;
             }
@@ -595,6 +684,61 @@ namespace KennDev.VideoTools
             VideoPreviewPlayer.Position = TimeSpan.Zero;
         }
 
+        private async Task StopCurrentVideoAsync()
+        {
+            // Stop MediaElement player
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Stop();
+                VideoPreviewPlayer.Source = null;
+            }
+            
+            // Stop WebView2 video - MUST clear completely to stop background playback
+            if (VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    // First try to pause via JavaScript
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    if (platform == "bilibili")
+                    {
+                        // For Bilibili, try to pause video in iframe first
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(@"
+                                try {
+                                    var iframe = document.querySelector('iframe');
+                                    if (iframe && iframe.contentWindow) {
+                                        var video = iframe.contentWindow.document.querySelector('video');
+                                        if (video) {
+                                            video.pause();
+                                            video.src = '';
+                                        }
+                                    }
+                                } catch(e) {}");
+                        }
+                        catch { }
+                    }
+                    
+                    // Then navigate to blank page to fully stop any background media
+                    VideoPreviewBrowser.NavigateToString(@"
+                        <!DOCTYPE html>
+                        <html>
+                        <head><meta charset='utf-8'></head>
+                        <body style='background:#000;'></body>
+                        </html>");
+                    
+                    // Wait a bit for navigation to complete
+                    await Task.Delay(100);
+                }
+                catch { }
+            }
+            
+            // Stop timer
+            _videoTimer?.Stop();
+            PlayPauseButton.Content = "▶";
+        }
+
         // Note: VideoTimer_Tick is defined elsewhere and shared
 
         private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
@@ -614,10 +758,8 @@ namespace KennDev.VideoTools
                                 else video.pause(); 
                             }",
                         "bilibili" => @"
-                            var video = document.querySelector('video');
-                            if (video) { 
-                                if (video.paused) video.play(); 
-                                else video.pause(); 
+                            if (typeof togglePlayPause === 'function') {
+                                togglePlayPause();
                             }",
                         _ => ""
                     };
@@ -652,8 +794,14 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        "var video = document.querySelector('video'); if (video) video.currentTime -= 10;");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform == "bilibili"
+                        ? @"
+                            // Bilibili doesn't support relative seek easily, skip for now
+                            "
+                        : "var video = document.querySelector('video'); if (video) video.currentTime -= 10;";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
                 return;
@@ -672,8 +820,14 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        "var video = document.querySelector('video'); if (video) video.currentTime += 10;");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform == "bilibili"
+                        ? @"
+                            // Bilibili doesn't support relative seek easily, skip for now
+                            "
+                        : "var video = document.querySelector('video'); if (video) video.currentTime += 10;";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
                 return;
@@ -701,8 +855,16 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        $"var video = document.querySelector('video'); if (video) video.currentTime = {VideoProgressSlider.Value};");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var seekTime = VideoProgressSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili"
+                        ? $@"
+                            if (typeof seekTo === 'function') {{
+                                seekTo({seekTime});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.currentTime = {seekTime};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
             }
@@ -726,8 +888,16 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        $"var video = document.querySelector('video'); if (video) video.volume = {VolumeSlider.Value};");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var volumeValue = VolumeSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili" 
+                        ? $@"
+                            if (typeof setVolume === 'function') {{
+                                setVolume({volumeValue});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.volume = {volumeValue};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
             }
@@ -750,9 +920,16 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    var muted = VolumeSlider.Value == 0 ? "true" : "false";
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        $"var video = document.querySelector('video'); if (video) video.muted = {muted};");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var volumeValue = VolumeSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili"
+                        ? $@"
+                            if (typeof setVolume === 'function') {{
+                                setVolume({volumeValue});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.muted = {(VolumeSlider.Value == 0 ? "true" : "false")};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
             }
@@ -771,8 +948,16 @@ namespace KennDev.VideoTools
                     {
                         try
                         {
-                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                                $"var video = document.querySelector('video'); if (video) video.playbackRate = {speed};");
+                            var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                            var speedValue = speed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            string script = platform == "bilibili"
+                                ? $@"
+                                    if (typeof setPlaybackRate === 'function') {{
+                                        setPlaybackRate({speedValue});
+                                    }}"
+                                : $"var video = document.querySelector('video'); if (video) video.playbackRate = {speedValue};";
+                            
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                         }
                         catch { }
                     }
