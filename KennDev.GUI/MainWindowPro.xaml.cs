@@ -421,12 +421,38 @@ namespace KennDev.VideoTools
 
         // Note: VideoTimer_Tick is defined elsewhere and shared
 
-        private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
+        private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
         {
-            if (VideoPreviewBrowser.Visibility == Visibility.Visible)
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
-                // Browser đang hiển thị - không thể control trực tiếp
-                HunterStatusText.Text = "Sử dụng controls của player để phát/dừng";
+                // Control video trong WebView2 qua JavaScript
+                try
+                {
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform switch
+                    {
+                        "youtube" => @"
+                            var video = document.querySelector('video');
+                            if (video) { 
+                                if (video.paused) video.play(); 
+                                else video.pause(); 
+                            }",
+                        "bilibili" => @"
+                            var video = document.querySelector('video');
+                            if (video) { 
+                                if (video.paused) video.play(); 
+                                else video.pause(); 
+                            }",
+                        _ => ""
+                    };
+                    
+                    if (!string.IsNullOrEmpty(script))
+                    {
+                        await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
+                        PlayPauseButton.Content = PlayPauseButton.Content.ToString() == "▶" ? "⏸" : "▶";
+                    }
+                }
+                catch { }
                 return;
             }
 
@@ -444,8 +470,19 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoRewind_Click(object sender, RoutedEventArgs e)
+        private async void VideoRewind_Click(object sender, RoutedEventArgs e)
         {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        "var video = document.querySelector('video'); if (video) video.currentTime -= 10;");
+                }
+                catch { }
+                return;
+            }
+            
             if (VideoPreviewPlayer.Source != null)
             {
                 var newPos = VideoPreviewPlayer.Position - TimeSpan.FromSeconds(10);
@@ -453,8 +490,19 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoForward_Click(object sender, RoutedEventArgs e)
+        private async void VideoForward_Click(object sender, RoutedEventArgs e)
         {
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        "var video = document.querySelector('video'); if (video) video.currentTime += 10;");
+                }
+                catch { }
+                return;
+            }
+            
             if (VideoPreviewPlayer.Source != null && VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
             {
                 var newPos = VideoPreviewPlayer.Position + TimeSpan.FromSeconds(10);
@@ -477,16 +525,27 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        private async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (VideoPreviewPlayer != null)
             {
                 VideoPreviewPlayer.Volume = VolumeSlider.Value;
                 MuteButton.Content = VolumeSlider.Value == 0 ? "🔇" : "🔊";
             }
+            
+            // Also control WebView2 video volume
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        $"var video = document.querySelector('video'); if (video) video.volume = {VolumeSlider.Value};");
+                }
+                catch { }
+            }
         }
 
-        private void MuteButton_Click(object sender, RoutedEventArgs e)
+        private async void MuteButton_Click(object sender, RoutedEventArgs e)
         {
             if (VolumeSlider.Value > 0)
             {
@@ -497,15 +556,38 @@ namespace KennDev.VideoTools
             {
                 VolumeSlider.Value = VolumeSlider.Tag is double prev ? prev : 0.7;
             }
+            
+            // Also mute/unmute WebView2 video
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    var muted = VolumeSlider.Value == 0 ? "true" : "false";
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        $"var video = document.querySelector('video'); if (video) video.muted = {muted};");
+                }
+                catch { }
+            }
         }
 
-        private void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (VideoPreviewPlayer != null && PlaybackSpeedCombo.SelectedItem is ComboBoxItem item)
             {
                 if (double.TryParse(item.Tag?.ToString(), out double speed))
                 {
                     VideoPreviewPlayer.SpeedRatio = speed;
+                    
+                    // Also control WebView2 video speed
+                    if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+                    {
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                                $"var video = document.querySelector('video'); if (video) video.playbackRate = {speed};");
+                        }
+                        catch { }
+                    }
                 }
             }
         }
