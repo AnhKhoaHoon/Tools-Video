@@ -319,45 +319,20 @@ namespace KennDev.VideoTools.Services
                 return videos;
             }
 
-            // 🔄 TỰ ĐỘNG DỊCH sang tiếng Trung nếu cần
-            var searchKeyword = keyword;
-            if (!IsChineseText(keyword))
-            {
-                LogMessage?.Invoke(this, $"[Douyin] 🌐 Phát hiện keyword không phải tiếng Trung, đang dịch...");
-                searchKeyword = await TranslateToChineseAsync(keyword);
-                LogMessage?.Invoke(this, $"[Douyin] 🌐 Đã dịch: \"{keyword}\" → \"{searchKeyword}\"");
-            }
+            // ⚠️ QUAN TRỌNG: yt-dlp không hỗ trợ Douyin search/user/playlist
+            // Chỉ hỗ trợ download video đơn lẻ khi có URL cụ thể
+            LogMessage?.Invoke(this, $"[Douyin] ⚠️ Lưu ý: yt-dlp hiện không hỗ trợ tìm kiếm Douyin");
+            LogMessage?.Invoke(this, $"[Douyin] ℹ️ Douyin chặn rất mạnh việc crawl - chỉ có thể tải video khi có URL cụ thể");
+            LogMessage?.Invoke(this, $"[Douyin] 💡 Gợi ý: Sử dụng Bilibili thay thế (cũng là video Trung Quốc)");
 
-            LogMessage?.Invoke(this, $"[Douyin] 🔍 Đang săn video: \"{searchKeyword}\"...");
-            LogMessage?.Invoke(this, $"[Douyin] ⚡ Sử dụng yt-dlp để bypass anti-bot...");
-
-            try
-            {
-                // Douyin trending/search thông qua yt-dlp - dùng searchKeyword đã dịch
-                var trendingVideos = await GetDouyinTrendingAsync(searchKeyword, options.MaxResults);
-                
-                foreach (var video in trendingVideos)
-                {
-                    // Bỏ qua filter MinViews nếu là 0 (để lấy được video dù không có view count)
-                    if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
-                    {
-                        video.ViralScore = CalculateViralScore(video);
-                        videos.Add(video);
-                    }
-                }
-
-                LogMessage?.Invoke(this, $"[Douyin] ✓ Tìm thấy {videos.Count} video");
-            }
-            catch (Exception ex)
-            {
-                LogMessage?.Invoke(this, $"[Douyin] ❌ Lỗi: {ex.Message}");
-            }
-
-            return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+            // Không có cách nào săn Douyin qua yt-dlp
+            // Trả về empty list với thông báo rõ ràng
+            return videos;
         }
 
         /// <summary>
-        /// 🎯 TIKTOK HUNTER - Bypass bảo mật TikTok Quốc tế
+        /// 🎯 TIKTOK HUNTER - Dùng popular users vì yt-dlp không hỗ trợ search
+        /// Lưu ý: tiktok:tag và tiktok:search đều BROKEN
         /// </summary>
         public async Task<List<HuntedVideo>> HuntTikTokAsync(string keyword, HuntOptions? options = null)
         {
@@ -371,58 +346,49 @@ namespace KennDev.VideoTools.Services
                 return videos;
             }
 
-            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video: \"{keyword}\"...");
+            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
+            LogMessage?.Invoke(this, $"[TikTok] ℹ️ yt-dlp không hỗ trợ TikTok search, sẽ lấy từ các user phổ biến...");
 
             try
             {
-                // Phương pháp 1: Thử search URL trực tiếp
-                try
+                // TikTok search không hoạt động với yt-dlp (BROKEN)
+                // Thay vào đó, crawl từ các TikTok users phổ biến theo category
+                var popularUsers = GetTikTokPopularUsers(keyword);
+                
+                foreach (var userUrl in popularUsers)
                 {
-                    LogMessage?.Invoke(this, $"[TikTok] ⚡ Thử search URL...");
-                    var searchUrl = $"https://www.tiktok.com/search?q={HttpUtility.UrlEncode(keyword)}";
-                    var result = await RunYtDlpExtractAsync(searchUrl, "TikTok", options.MaxResults);
-                    
-                    foreach (var video in result)
+                    try
                     {
-                        if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
+                        LogMessage?.Invoke(this, $"[TikTok] 🔄 Crawl: {userUrl}...");
+                        var result = await RunYtDlpExtractAsync(userUrl, "TikTok", Math.Max(5, options.MaxResults / popularUsers.Count));
+                        
+                        foreach (var video in result)
                         {
-                            video.ViralScore = CalculateViralScore(video);
-                            if (!videos.Any(v => v.VideoId == video.VideoId))
+                            // Lọc theo keyword trong title/description
+                            var matchesKeyword = string.IsNullOrEmpty(keyword) || 
+                                (video.Title?.ToLower().Contains(keyword.ToLower()) == true) ||
+                                (video.Description?.ToLower().Contains(keyword.ToLower()) == true);
+                            
+                            if (matchesKeyword && (options.MinViews == 0 || video.ViewCount >= options.MinViews))
                             {
-                                videos.Add(video);
+                                video.ViralScore = CalculateViralScore(video);
+                                if (!videos.Any(v => v.VideoId == video.VideoId))
+                                {
+                                    videos.Add(video);
+                                }
                             }
                         }
-                    }
-                    
-                    if (videos.Count > 0)
-                    {
-                        LogMessage?.Invoke(this, $"[TikTok] ✓ Search URL tìm thấy {videos.Count} video");
-                        return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    LogMessage?.Invoke(this, $"[TikTok] ⚠️ Search URL failed: {ex.Message}");
-                }
 
-                // Phương pháp 2: Hashtag (fallback)
-                LogMessage?.Invoke(this, $"[TikTok] 🔄 Thử hashtag #{keyword.Replace(" ", "")}...");
-                var hashtagUrl = $"https://www.tiktok.com/tag/{HttpUtility.UrlEncode(keyword.Replace(" ", ""))}";
-                var hashtagResult = await RunYtDlpExtractAsync(hashtagUrl, "TikTok", options.MaxResults);
-                
-                foreach (var video in hashtagResult)
-                {
-                    if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
+                        if (videos.Count >= options.MaxResults)
+                            break;
+                    }
+                    catch (Exception ex)
                     {
-                        video.ViralScore = CalculateViralScore(video);
-                        if (!videos.Any(v => v.VideoId == video.VideoId))
-                        {
-                            videos.Add(video);
-                        }
+                        LogMessage?.Invoke(this, $"[TikTok] ⚠️ Lỗi crawl {userUrl}: {ex.Message}");
                     }
                 }
 
-                LogMessage?.Invoke(this, $"[TikTok] ✓ Tổng cộng tìm thấy {videos.Count} video");
+                LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video");
             }
             catch (Exception ex)
             {
@@ -430,6 +396,40 @@ namespace KennDev.VideoTools.Services
             }
 
             return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+        }
+
+        /// <summary>
+        /// Lấy danh sách TikTok users phổ biến theo category/keyword
+        /// </summary>
+        private List<string> GetTikTokPopularUsers(string keyword)
+        {
+            // Danh sách các TikTok users phổ biến theo category
+            var categoryUsers = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["funny"] = new() { "@tiktok", "@khaby.lame", "@bellapoarch", "@charlidamelio" },
+                ["dance"] = new() { "@charlidamelio", "@addisonre", "@bellapoarch", "@willsmith" },
+                ["food"] = new() { "@gordonramsayofficial", "@salt_bae", "@foodie" },
+                ["music"] = new() { "@tiktok", "@bellapoarch", "@dojacat", "@lizzo" },
+                ["comedy"] = new() { "@khaby.lame", "@comedycentral", "@snoopdogg" },
+                ["game"] = new() { "@ninja", "@pewdiepie", "@mrbeast" },
+                ["beauty"] = new() { "@jamescharles", "@charlidamelio", "@addisonre" },
+                ["travel"] = new() { "@tiktok", "@natgeo", "@explorepage" },
+                ["fitness"] = new() { "@willsmith", "@therock", "@gymshark" },
+                ["pet"] = new() { "@tiktok", "@dogs", "@cats" },
+                ["default"] = new() { "@tiktok", "@khaby.lame", "@charlidamelio", "@bellapoarch", "@mrbeast" },
+            };
+
+            // Tìm category phù hợp
+            foreach (var category in categoryUsers.Keys)
+            {
+                if (keyword.ToLower().Contains(category))
+                {
+                    return categoryUsers[category].Select(u => $"https://www.tiktok.com/{u}").ToList();
+                }
+            }
+
+            // Mặc định
+            return categoryUsers["default"].Select(u => $"https://www.tiktok.com/{u}").ToList();
         }
 
         /// <summary>
