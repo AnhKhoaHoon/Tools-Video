@@ -19,12 +19,15 @@ namespace KennDev.VideoTools.Services
     /// Sử dụng yt-dlp để BYPASS bảo mật của Bilibili, Douyin, TikTok
     /// Crawl video viral mà KHÔNG cần API key
     /// TỰ ĐỘNG DỊCH từ khóa sang tiếng Trung khi search Bilibili/Douyin
+    /// Sử dụng Playwright để scrape TikTok search (bypass yt-dlp limitation)
     /// </summary>
     public class ContentHunterService
     {
         private readonly HttpClient _httpClient;
         private readonly string _basePath;
         private string _ytDlpPath; // Không readonly vì có thể thay đổi khi tìm thấy trong PATH
+        private TikTokScraperService? _tikTokScraper; // Playwright-based scraper
+        private DouyinScraperService? _douyinScraper; // Playwright-based scraper for Douyin
 
         public event EventHandler<string>? LogMessage;
         public event EventHandler<double>? ProgressChanged;
@@ -98,7 +101,7 @@ namespace KennDev.VideoTools.Services
                     }
 
                     // Không tìm thấy, tải từ GitHub
-                    LogMessage?.Invoke(this, $"[yt-dlp] 📥 Không tìm thấy yt-dlp, đang tải từ GitHub...");
+                    LogMessage?.Invoke(this, "📥 Đang cài đặt công cụ hỗ trợ...");
                     var downloaded = await DownloadYtDlpAsync();
                     if (!downloaded)
                     {
@@ -127,11 +130,11 @@ namespace KennDev.VideoTools.Services
                 if (_ytDlpAvailable.Value)
                 {
                     var version = await process.StandardOutput.ReadToEndAsync();
-                    LogMessage?.Invoke(this, $"[yt-dlp] ✓ Version: {version.Trim()}");
+                    LogMessage?.Invoke(this, "✓ Công cụ hỗ trợ đã sẵn sàng");
                 }
                 else
                 {
-                    LogMessage?.Invoke(this, $"[yt-dlp] ❌ yt-dlp không hoạt động đúng");
+                    LogMessage?.Invoke(this, "❌ Không thể khởi động công cụ hỗ trợ");
                 }
 
                 return _ytDlpAvailable.Value;
@@ -166,7 +169,7 @@ namespace KennDev.VideoTools.Services
                 if (completed && process.ExitCode == 0)
                 {
                     var version = await process.StandardOutput.ReadToEndAsync();
-                    LogMessage?.Invoke(this, $"[yt-dlp] ✓ Tìm thấy trong PATH: {version.Trim()}");
+                    // Log removed - không hiện chi tiết kỹ thuật
                     return true;
                 }
             }
@@ -182,7 +185,7 @@ namespace KennDev.VideoTools.Services
         {
             try
             {
-                LogMessage?.Invoke(this, $"[yt-dlp] 🌐 Đang tải từ: {YT_DLP_DOWNLOAD_URL}");
+                LogMessage?.Invoke(this, "🌐 Đang tải công cụ hỗ trợ...");
                 
                 using var downloadClient = new HttpClient();
                 downloadClient.Timeout = TimeSpan.FromMinutes(5);
@@ -192,7 +195,7 @@ namespace KennDev.VideoTools.Services
                 response.EnsureSuccessStatusCode();
 
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
-                LogMessage?.Invoke(this, $"[yt-dlp] 📦 Kích thước: {totalBytes / 1024 / 1024:F1} MB");
+                // Size log removed - không hiện chi tiết kỹ thuật
 
                 // Tạo thư mục nếu chưa có
                 var dir = Path.GetDirectoryName(_ytDlpPath);
@@ -221,19 +224,19 @@ namespace KennDev.VideoTools.Services
                         if (progress >= lastProgress + 10)
                         {
                             lastProgress = progress;
-                            LogMessage?.Invoke(this, $"[yt-dlp] ⏳ Đang tải: {progress}%");
+                            LogMessage?.Invoke(this, $"⏳ Đang cài đặt: {progress}%");
                             ProgressChanged?.Invoke(this, progress);
                         }
                     }
                 }
 
-                LogMessage?.Invoke(this, $"[yt-dlp] ✅ Đã tải xong: {_ytDlpPath}");
+                LogMessage?.Invoke(this, "✅ Cài đặt hoàn tất!");
                 return true;
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[yt-dlp] ❌ Lỗi tải: {ex.Message}");
-                LogMessage?.Invoke(this, $"[yt-dlp] 💡 Bạn có thể tải thủ công từ: https://github.com/yt-dlp/yt-dlp/releases");
+                LogMessage?.Invoke(this, $"❌ Lỗi cài đặt: {ex.Message}");
+                LogMessage?.Invoke(this, "💡 Vui lòng kiểm tra kết nối mạng và thử lại");
                 return false;
             }
         }
@@ -264,7 +267,7 @@ namespace KennDev.VideoTools.Services
                 // Kiểm tra yt-dlp có sẵn không
                 if (await IsYtDlpAvailableAsync())
                 {
-                    LogMessage?.Invoke(this, $"[Bilibili] ⚡ Thử bilisearch qua yt-dlp...");
+                    LogMessage?.Invoke(this, $"[Bilibili] ⚡ Đang tìm kiếm với kết quả tối ưu...");
                     
                     // Sử dụng yt-dlp với bilisearch
                     var searchQuery = $"bilisearch:{searchKeyword}";
@@ -282,7 +285,7 @@ namespace KennDev.VideoTools.Services
                             }
                         }
 
-                        LogMessage?.Invoke(this, $"[Bilibili] ✓ yt-dlp tìm thấy {videos.Count} video (>= {options.MinViews:N0} views)");
+                        LogMessage?.Invoke(this, $"[Bilibili] ✓ Tìm thấy {videos.Count} video (>= {options.MinViews:N0} views)");
                         
                         if (videos.Count > 0)
                         {
@@ -293,7 +296,7 @@ namespace KennDev.VideoTools.Services
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[Bilibili] ⚠️ yt-dlp không hoạt động: {ex.Message}");
+                LogMessage?.Invoke(this, $"[Bilibili] ⚠️ Không tìm được: {ex.Message}");
             }
 
             // Fallback to API (luôn thử API nếu yt-dlp không trả về kết quả)
@@ -312,21 +315,58 @@ namespace KennDev.VideoTools.Services
             options ??= new HuntOptions();
             var videos = new List<HuntedVideo>();
 
-            // Kiểm tra yt-dlp có sẵn không
-            if (!await IsYtDlpAvailableAsync())
+            LogMessage?.Invoke(this, $"[Douyin] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
+
+            // Sử dụng Playwright scraper - Douyin KHÔNG cần VPN
+            try
             {
-                LogMessage?.Invoke(this, $"[Douyin] ⚠️ yt-dlp không có sẵn, bỏ qua Douyin...");
-                return videos;
+                LogMessage?.Invoke(this, "[Douyin] ⚡ Đang tìm kiếm video...");
+                
+                _douyinScraper ??= new DouyinScraperService();
+                _douyinScraper.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
+
+                var douyinVideos = await _douyinScraper.SearchVideosAsync(keyword, options.MaxResults);
+
+                foreach (var douyinVideo in douyinVideos)
+                {
+                    if (options.MinViews > 0 && douyinVideo.ViewCount < options.MinViews) continue;
+
+                    var video = new HuntedVideo
+                    {
+                        Platform = "Douyin",
+                        VideoId = douyinVideo.VideoId,
+                        Title = douyinVideo.Title,
+                        Author = douyinVideo.Author,
+                        ViewCount = douyinVideo.ViewCount,
+                        LikeCount = douyinVideo.LikeCount,
+                        Duration = douyinVideo.Duration,
+                        ThumbnailUrl = douyinVideo.ThumbnailUrl,
+                        VideoUrl = douyinVideo.VideoUrl
+                    };
+                    video.ViralScore = CalculateViralScore(video);
+                    videos.Add(video);
+                }
+
+                if (videos.Count > 0)
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ✓ Tìm thấy {videos.Count} video!");
+                    return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[Douyin] ⚠️ Lỗi: {ex.Message}");
             }
 
-            // ⚠️ QUAN TRỌNG: yt-dlp không hỗ trợ Douyin search/user/playlist
-            // Chỉ hỗ trợ download video đơn lẻ khi có URL cụ thể
-            LogMessage?.Invoke(this, $"[Douyin] ⚠️ Lưu ý: yt-dlp hiện không hỗ trợ tìm kiếm Douyin");
-            LogMessage?.Invoke(this, $"[Douyin] ℹ️ Douyin chặn rất mạnh việc crawl - chỉ có thể tải video khi có URL cụ thể");
-            LogMessage?.Invoke(this, $"[Douyin] 💡 Gợi ý: Sử dụng Bilibili thay thế (cũng là video Trung Quốc)");
+            // Fallback message
+            if (videos.Count == 0)
+            {
+                LogMessage?.Invoke(this, "[Douyin] ℹ️ Không tìm được video. Có thể do:");
+                LogMessage?.Invoke(this, "[Douyin]    1. Douyin có CAPTCHA cần xác minh");
+                LogMessage?.Invoke(this, "[Douyin]    2. Trình duyệt chưa được cài đặt");
+                LogMessage?.Invoke(this, "[Douyin] 💡 Vui lòng cài đặt lại hoặc thử keyword khác");
+            }
 
-            // Không có cách nào săn Douyin qua yt-dlp
-            // Trả về empty list với thông báo rõ ràng
             return videos;
         }
 
@@ -339,20 +379,60 @@ namespace KennDev.VideoTools.Services
             options ??= new HuntOptions();
             var videos = new List<HuntedVideo>();
 
-            // Kiểm tra yt-dlp có sẵn không
+            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
+
+            // Phương pháp 1: Sử dụng Playwright scraper (ưu tiên)
+            try
+            {
+                LogMessage?.Invoke(this, "[TikTok] ⚡ Đang tìm kiếm video...");
+                
+                _tikTokScraper ??= new TikTokScraperService();
+                _tikTokScraper.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
+
+                var tikTokVideos = await _tikTokScraper.SearchVideosAsync(keyword, options.MaxResults);
+
+                foreach (var tikTokVideo in tikTokVideos)
+                {
+                    if (options.MinViews > 0 && tikTokVideo.ViewCount < options.MinViews) continue;
+
+                    var video = new HuntedVideo
+                    {
+                        Platform = "TikTok",
+                        VideoId = tikTokVideo.VideoId,
+                        Title = tikTokVideo.Title,
+                        Author = tikTokVideo.Author,
+                        ViewCount = tikTokVideo.ViewCount,
+                        LikeCount = tikTokVideo.LikeCount,
+                        Duration = tikTokVideo.Duration,
+                        ThumbnailUrl = tikTokVideo.ThumbnailUrl,
+                        VideoUrl = tikTokVideo.VideoUrl
+                    };
+                    video.ViralScore = CalculateViralScore(video);
+                    videos.Add(video);
+                }
+
+                if (videos.Count > 0)
+                {
+                    LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video!");
+                    return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[TikTok] ⚠️ Lỗi: {ex.Message}");
+                LogMessage?.Invoke(this, "[TikTok] 🔄 Đang thử phương pháp khác...");
+            }
+
+            // Phương pháp 2: Fallback - Lấy từ các TikTok users phổ biến
             if (!await IsYtDlpAvailableAsync())
             {
-                LogMessage?.Invoke(this, $"[TikTok] ⚠️ yt-dlp không có sẵn, bỏ qua TikTok...");
+                LogMessage?.Invoke(this, "[TikTok] ⚠️ Công cụ hỗ trợ không có sẵn");
                 return videos;
             }
 
-            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
-            LogMessage?.Invoke(this, $"[TikTok] ℹ️ yt-dlp không hỗ trợ TikTok search, sẽ lấy từ các user phổ biến...");
-
             try
             {
-                // TikTok search không hoạt động với yt-dlp (BROKEN)
-                // Thay vào đó, crawl từ các TikTok users phổ biến theo category
+                LogMessage?.Invoke(this, "[TikTok] ℹ️ Fallback: Lấy video từ các user phổ biến...");
                 var popularUsers = GetTikTokPopularUsers(keyword);
                 
                 foreach (var userUrl in popularUsers)
@@ -364,7 +444,6 @@ namespace KennDev.VideoTools.Services
                         
                         foreach (var video in result)
                         {
-                            // Lọc theo keyword trong title/description
                             var matchesKeyword = string.IsNullOrEmpty(keyword) || 
                                 (video.Title?.ToLower().Contains(keyword.ToLower()) == true) ||
                                 (video.Description?.ToLower().Contains(keyword.ToLower()) == true);
@@ -379,8 +458,7 @@ namespace KennDev.VideoTools.Services
                             }
                         }
 
-                        if (videos.Count >= options.MaxResults)
-                            break;
+                        if (videos.Count >= options.MaxResults) break;
                     }
                     catch (Exception ex)
                     {
@@ -388,7 +466,7 @@ namespace KennDev.VideoTools.Services
                     }
                 }
 
-                LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video");
+                LogMessage?.Invoke(this, $"[TikTok] ✓ Fallback tìm thấy {videos.Count} video");
             }
             catch (Exception ex)
             {
@@ -446,7 +524,7 @@ namespace KennDev.VideoTools.Services
             {
                 if (!await IsYtDlpAvailableAsync())
                 {
-                    LogMessage?.Invoke(this, $"[YouTube] ⚠️ yt-dlp không có sẵn");
+                    LogMessage?.Invoke(this, $"[YouTube] ⚠️ Công cụ hỗ trợ không có sẵn");
                     return videos;
                 }
 
@@ -488,7 +566,7 @@ namespace KennDev.VideoTools.Services
                            $"--user-agent \"{UserAgents[0]}\" " +
                            "--socket-timeout 45 --retries 3";
 
-                LogMessage?.Invoke(this, $"[{platform}] 🔄 Đang chạy yt-dlp search (max {maxItems})...");
+                LogMessage?.Invoke(this, $"[{platform}] 🔄 Đang tìm kiếm (max {maxItems})...");
 
                 var psi = new ProcessStartInfo
                 {
@@ -535,7 +613,7 @@ namespace KennDev.VideoTools.Services
 
                 // Parse từng dòng JSON
                 var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                LogMessage?.Invoke(this, $"[{platform}] 📦 Nhận được {lines.Length} kết quả từ yt-dlp");
+                LogMessage?.Invoke(this, $"[{platform}] 📦 Nhận được {lines.Length} kết quả");
 
                 foreach (var line in lines)
                 {
@@ -594,12 +672,12 @@ namespace KennDev.VideoTools.Services
                 {
                     var errMsg = errors.ToString();
                     if (errMsg.Length > 200) errMsg = errMsg.Substring(0, 200);
-                    LogMessage?.Invoke(this, $"[{platform}] ⚠️ yt-dlp: {errMsg}");
+                    LogMessage?.Invoke(this, $"[{platform}] ⚠️ Lỗi: {errMsg}");
                 }
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[{platform}] ❌ yt-dlp error: {ex.Message}");
+                LogMessage?.Invoke(this, $"[{platform}] ❌ Lỗi tìm kiếm: {ex.Message}");
             }
 
             return videos;
