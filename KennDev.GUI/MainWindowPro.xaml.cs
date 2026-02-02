@@ -34,6 +34,7 @@ namespace KennDev.VideoTools
         
         // Video Player
         private DispatcherTimer _videoTimer;
+        private DispatcherTimer _webVideoTimer; // For WebView2 video tracking
         private bool _isDraggingSlider;
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
@@ -97,6 +98,10 @@ namespace KennDev.VideoTools
             _videoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             _videoTimer.Tick += VideoTimer_Tick;
 
+            // WebView2 Video Timer for tracking embedded video progress
+            _webVideoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _webVideoTimer.Tick += WebVideoTimer_Tick;
+
             // Bind data
             DownloadQueueList.ItemsSource = DownloadQueue;
             SceneResultList.ItemsSource = SceneResults;
@@ -118,11 +123,95 @@ namespace KennDev.VideoTools
                 // Disable context menu and dev tools for cleaner experience
                 VideoPreviewBrowser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 VideoPreviewBrowser.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                
+                // Handle navigation completed to unmute and set volume
+                VideoPreviewBrowser.CoreWebView2.NavigationCompleted += async (s, e) =>
+                {
+                    if (e.IsSuccess)
+                    {
+                        // Wait a bit for video element to be ready
+                        await Task.Delay(500);
+                        
+                        // Unmute and set volume based on slider value
+                        var volume = VolumeSlider?.Value ?? 0.7;
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync($@"
+                                var video = document.querySelector('video');
+                                if (video) {{
+                                    video.muted = false;
+                                    video.volume = {volume};
+                                }}
+                            ");
+                            
+                            // Get video duration
+                            await UpdateVideoDuration();
+                            
+                            // Start timer to track progress
+                            _webVideoTimer.Start();
+                        }
+                        catch { }
+                    }
+                };
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"WebView2 init error: {ex.Message}");
             }
+        }
+
+        private async Task UpdateVideoDuration()
+        {
+            try
+            {
+                if (VideoPreviewBrowser.CoreWebView2 == null) return;
+                
+                var result = await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                    "var video = document.querySelector('video'); video ? video.duration : 0;");
+                
+                if (double.TryParse(result, out double duration) && duration > 0)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        VideoProgressSlider.Maximum = duration;
+                        VideoTotalTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(duration));
+                    });
+                }
+            }
+            catch { }
+        }
+
+        private async void WebVideoTimer_Tick(object? sender, EventArgs e)
+        {
+            try
+            {
+                if (VideoPreviewBrowser.Visibility != Visibility.Visible || 
+                    VideoPreviewBrowser.CoreWebView2 == null || 
+                    _isDraggingSlider)
+                    return;
+
+                var result = await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                    @"var video = document.querySelector('video'); 
+                      video ? JSON.stringify({currentTime: video.currentTime, duration: video.duration}) : null;");
+                
+                if (!string.IsNullOrEmpty(result) && result != "null")
+                {
+                    result = result.Trim('"').Replace("\\", "");
+                    var data = System.Text.Json.JsonDocument.Parse(result);
+                    var currentTime = data.RootElement.GetProperty("currentTime").GetDouble();
+                    var duration = data.RootElement.GetProperty("duration").GetDouble();
+                    
+                    if (duration > 0 && VideoProgressSlider.Maximum != duration)
+                    {
+                        VideoProgressSlider.Maximum = duration;
+                        VideoTotalTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(duration));
+                    }
+                    
+                    VideoProgressSlider.Value = currentTime;
+                    VideoCurrentTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(currentTime));
+                }
+            }
+            catch { }
         }
 
         #region 🎯 Hunter Tab Events
@@ -295,31 +384,38 @@ namespace KennDev.VideoTools
             VideoPlaceholder.Visibility = Visibility.Collapsed;
             VideoLoadingIndicator.Visibility = Visibility.Visible;
             
-            // Dùng WebView2 để embed video từ các platform
             try
             {
-                // Ensure WebView2 is initialized
+                // Try to get direct video URL for YouTube using yt-dlp
+                if (video.Platform.ToLower() == "youtube" && !string.IsNullOrEmpty(video.VideoUrl))
+                {
+                    var directUrl = await GetYouTubeDirectUrlAsync(video.VideoUrl);
+                    if (!string.IsNullOrEmpty(directUrl))
+                    {
+                        // Play directly in MediaElement
+                        VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+                        VideoPreviewPlayer.Visibility = Visibility.Visible;
+                        VideoPreviewPlayer.Source = new Uri(directUrl);
+                        VideoPreviewPlayer.Play();
+                        
+                        VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                        HunterStatusText.Text = $"Đang phát: {video.Title}";
+                        return;
+                    }
+                }
+                
+                // Fallback to WebView2 embed for other platforms
                 if (VideoPreviewBrowser.CoreWebView2 == null)
                 {
                     await VideoPreviewBrowser.EnsureCoreWebView2Async();
                 }
                 
-                string embedUrl = GetEmbedUrl(video);
+                string embedHtml = GenerateEmbedHtml(video);
                 
                 VideoPreviewPlayer.Visibility = Visibility.Collapsed;
                 VideoPreviewBrowser.Visibility = Visibility.Visible;
                 
-                if (!string.IsNullOrEmpty(embedUrl))
-                {
-                    // Navigate directly to embed URL
-                    VideoPreviewBrowser.Source = new Uri(embedUrl);
-                }
-                else
-                {
-                    // Show fallback HTML
-                    string html = GenerateFallbackHtml(video);
-                    VideoPreviewBrowser.NavigateToString(html);
-                }
+                VideoPreviewBrowser.NavigateToString(embedHtml);
                 
                 VideoLoadingIndicator.Visibility = Visibility.Collapsed;
                 HunterStatusText.Text = $"Đang xem: {video.Title}";
@@ -332,27 +428,107 @@ namespace KennDev.VideoTools
             }
         }
 
-        private string GetEmbedUrl(HuntedVideo video)
+        private async Task<string> GetYouTubeDirectUrlAsync(string videoUrl)
         {
+            try
+            {
+                // Find yt-dlp
+                var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                if (!File.Exists(ytDlpPath))
+                {
+                    // Try system PATH
+                    ytDlpPath = "yt-dlp";
+                }
+                
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ytDlpPath,
+                    Arguments = $"-f \"best[height<=720]\" --get-url \"{videoUrl}\"",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                
+                using var process = System.Diagnostics.Process.Start(startInfo);
+                if (process == null) return "";
+                
+                var output = await process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                
+                if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
+                {
+                    var url = output.Trim().Split('\n')[0].Trim();
+                    if (url.StartsWith("http"))
+                    {
+                        return url;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"yt-dlp error: {ex.Message}");
+            }
+            
+            return "";
+        }
+
+        private string GenerateEmbedHtml(HuntedVideo video)
+        {
+            string embedUrl = "";
+            bool canEmbed = false;
+            
             switch (video.Platform.ToLower())
             {
                 case "youtube":
-                    var ytMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? "", @"(?:v=|youtu\.be/)([^&\?]+)");
-                    if (ytMatch.Success)
-                    {
-                        return $"https://www.youtube.com/embed/{ytMatch.Groups[1].Value}?autoplay=1&rel=0";
-                    }
-                    break;
+                    // YouTube will be handled by yt-dlp, show fallback if reaching here
+                    return GenerateFallbackHtml(video);
                     
                 case "bilibili":
                     var bvMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? video.VideoId ?? "", @"(BV\w+)");
                     if (bvMatch.Success)
                     {
-                        return $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
+                        embedUrl = $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
+                        canEmbed = true;
                     }
                     break;
             }
-            return "";
+
+            if (canEmbed && !string.IsNullOrEmpty(embedUrl))
+            {
+                return $@"
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <meta charset='utf-8'>
+                        <meta name='viewport' content='width=device-width, initial-scale=1'>
+                        <style>
+                            * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+                            html, body {{ 
+                                width: 100%; 
+                                height: 100%; 
+                                background: #000; 
+                                overflow: hidden; 
+                            }}
+                            iframe {{ 
+                                width: 100%; 
+                                height: 100%; 
+                                border: none; 
+                                display: block;
+                            }}
+                        </style>
+                    </head>
+                    <body>
+                        <iframe src='{embedUrl}' 
+                                allowfullscreen 
+                                allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+                                referrerpolicy='strict-origin-when-cross-origin'></iframe>
+                    </body>
+                    </html>";
+            }
+            
+            // Fallback for unsupported platforms
+            return GenerateFallbackHtml(video);
         }
 
         private string GenerateFallbackHtml(HuntedVideo video)
@@ -516,9 +692,21 @@ namespace KennDev.VideoTools
             _isDraggingSlider = true;
         }
 
-        private void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
+            
+            // Seek in WebView2 video
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                        $"var video = document.querySelector('video'); if (video) video.currentTime = {VideoProgressSlider.Value};");
+                }
+                catch { }
+            }
+            
             if (VideoPreviewPlayer.Source != null)
             {
                 VideoPreviewPlayer.Position = TimeSpan.FromSeconds(VideoProgressSlider.Value);
