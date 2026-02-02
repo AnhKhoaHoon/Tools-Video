@@ -822,10 +822,10 @@
                                 <!-- Platforms -->
                                 <TextBlock Text="Nguồn:" Foreground="{StaticResource TextSecondary}" FontSize="10" Margin="0,12,0,6"/>
                                 <WrapPanel>
-                                    <CheckBox x:Name="HuntBilibiliCheck" Content="Bilibili" Style="{StaticResource ModernCheckBox}" IsChecked="True" FontSize="11"/>
-                                    <CheckBox x:Name="HuntDouyinCheck" Content="Douyin" Style="{StaticResource ModernCheckBox}" IsChecked="True" Margin="8,0,0,0" FontSize="11"/>
-                                    <CheckBox x:Name="HuntTikTokCheck" Content="TikTok" Style="{StaticResource ModernCheckBox}" Margin="8,0,0,0" FontSize="11"/>
-                                    <CheckBox x:Name="HuntYouTubeCheck" Content="YouTube" Style="{StaticResource ModernCheckBox}" Margin="8,0,0,0" FontSize="11"/>
+                                    <RadioButton x:Name="HuntBilibiliCheck" Content="Bilibili" GroupName="HuntPlatform" Foreground="{StaticResource TextPrimary}" IsChecked="True" FontSize="11"/>
+                                    <RadioButton x:Name="HuntDouyinCheck" Content="Douyin" GroupName="HuntPlatform" Foreground="{StaticResource TextPrimary}" Margin="8,0,0,0" FontSize="11"/>
+                                    <RadioButton x:Name="HuntTikTokCheck" Content="TikTok" GroupName="HuntPlatform" Foreground="{StaticResource TextPrimary}" Margin="8,0,0,0" FontSize="11"/>
+                                    <RadioButton x:Name="HuntYouTubeCheck" Content="YouTube" GroupName="HuntPlatform" Foreground="{StaticResource TextPrimary}" Margin="8,0,0,0" FontSize="11"/>
                                 </WrapPanel>
                                 
                                 <!-- Filters -->
