@@ -19,12 +19,15 @@ namespace KennDev.VideoTools.Services
     /// Sử dụng yt-dlp để BYPASS bảo mật của Bilibili, Douyin, TikTok
     /// Crawl video viral mà KHÔNG cần API key
     /// TỰ ĐỘNG DỊCH từ khóa sang tiếng Trung khi search Bilibili/Douyin
+    /// Sử dụng Playwright để scrape TikTok search (bypass yt-dlp limitation)
     /// </summary>
     public class ContentHunterService
     {
         private readonly HttpClient _httpClient;
         private readonly string _basePath;
         private string _ytDlpPath; // Không readonly vì có thể thay đổi khi tìm thấy trong PATH
+        private TikTokScraperService? _tikTokScraper; // Playwright-based scraper
+        private DouyinScraperService? _douyinScraper; // Playwright-based scraper for Douyin
 
         public event EventHandler<string>? LogMessage;
         public event EventHandler<double>? ProgressChanged;
@@ -98,7 +101,7 @@ namespace KennDev.VideoTools.Services
                     }
 
                     // Không tìm thấy, tải từ GitHub
-                    LogMessage?.Invoke(this, $"[yt-dlp] 📥 Không tìm thấy yt-dlp, đang tải từ GitHub...");
+                    LogMessage?.Invoke(this, "📥 Đang cài đặt công cụ hỗ trợ...");
                     var downloaded = await DownloadYtDlpAsync();
                     if (!downloaded)
                     {
@@ -127,11 +130,11 @@ namespace KennDev.VideoTools.Services
                 if (_ytDlpAvailable.Value)
                 {
                     var version = await process.StandardOutput.ReadToEndAsync();
-                    LogMessage?.Invoke(this, $"[yt-dlp] ✓ Version: {version.Trim()}");
+                    LogMessage?.Invoke(this, "✓ Công cụ hỗ trợ đã sẵn sàng");
                 }
                 else
                 {
-                    LogMessage?.Invoke(this, $"[yt-dlp] ❌ yt-dlp không hoạt động đúng");
+                    LogMessage?.Invoke(this, "❌ Không thể khởi động công cụ hỗ trợ");
                 }
 
                 return _ytDlpAvailable.Value;
@@ -166,7 +169,7 @@ namespace KennDev.VideoTools.Services
                 if (completed && process.ExitCode == 0)
                 {
                     var version = await process.StandardOutput.ReadToEndAsync();
-                    LogMessage?.Invoke(this, $"[yt-dlp] ✓ Tìm thấy trong PATH: {version.Trim()}");
+                    // Log removed - không hiện chi tiết kỹ thuật
                     return true;
                 }
             }
@@ -182,7 +185,7 @@ namespace KennDev.VideoTools.Services
         {
             try
             {
-                LogMessage?.Invoke(this, $"[yt-dlp] 🌐 Đang tải từ: {YT_DLP_DOWNLOAD_URL}");
+                LogMessage?.Invoke(this, "🌐 Đang tải công cụ hỗ trợ...");
                 
                 using var downloadClient = new HttpClient();
                 downloadClient.Timeout = TimeSpan.FromMinutes(5);
@@ -192,7 +195,7 @@ namespace KennDev.VideoTools.Services
                 response.EnsureSuccessStatusCode();
 
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
-                LogMessage?.Invoke(this, $"[yt-dlp] 📦 Kích thước: {totalBytes / 1024 / 1024:F1} MB");
+                // Size log removed - không hiện chi tiết kỹ thuật
 
                 // Tạo thư mục nếu chưa có
                 var dir = Path.GetDirectoryName(_ytDlpPath);
@@ -221,19 +224,19 @@ namespace KennDev.VideoTools.Services
                         if (progress >= lastProgress + 10)
                         {
                             lastProgress = progress;
-                            LogMessage?.Invoke(this, $"[yt-dlp] ⏳ Đang tải: {progress}%");
+                            LogMessage?.Invoke(this, $"⏳ Đang cài đặt: {progress}%");
                             ProgressChanged?.Invoke(this, progress);
                         }
                     }
                 }
 
-                LogMessage?.Invoke(this, $"[yt-dlp] ✅ Đã tải xong: {_ytDlpPath}");
+                LogMessage?.Invoke(this, "✅ Cài đặt hoàn tất!");
                 return true;
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[yt-dlp] ❌ Lỗi tải: {ex.Message}");
-                LogMessage?.Invoke(this, $"[yt-dlp] 💡 Bạn có thể tải thủ công từ: https://github.com/yt-dlp/yt-dlp/releases");
+                LogMessage?.Invoke(this, $"❌ Lỗi cài đặt: {ex.Message}");
+                LogMessage?.Invoke(this, "💡 Vui lòng kiểm tra kết nối mạng và thử lại");
                 return false;
             }
         }
@@ -264,7 +267,7 @@ namespace KennDev.VideoTools.Services
                 // Kiểm tra yt-dlp có sẵn không
                 if (await IsYtDlpAvailableAsync())
                 {
-                    LogMessage?.Invoke(this, $"[Bilibili] ⚡ Thử bilisearch qua yt-dlp...");
+                    LogMessage?.Invoke(this, $"[Bilibili] ⚡ Đang tìm kiếm với kết quả tối ưu...");
                     
                     // Sử dụng yt-dlp với bilisearch
                     var searchQuery = $"bilisearch:{searchKeyword}";
@@ -282,7 +285,7 @@ namespace KennDev.VideoTools.Services
                             }
                         }
 
-                        LogMessage?.Invoke(this, $"[Bilibili] ✓ yt-dlp tìm thấy {videos.Count} video (>= {options.MinViews:N0} views)");
+                        LogMessage?.Invoke(this, $"[Bilibili] ✓ Tìm thấy {videos.Count} video (>= {options.MinViews:N0} views)");
                         
                         if (videos.Count > 0)
                         {
@@ -293,7 +296,7 @@ namespace KennDev.VideoTools.Services
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[Bilibili] ⚠️ yt-dlp không hoạt động: {ex.Message}");
+                LogMessage?.Invoke(this, $"[Bilibili] ⚠️ Không tìm được: {ex.Message}");
             }
 
             // Fallback to API (luôn thử API nếu yt-dlp không trả về kết quả)
@@ -312,86 +315,140 @@ namespace KennDev.VideoTools.Services
             options ??= new HuntOptions();
             var videos = new List<HuntedVideo>();
 
-            // Kiểm tra yt-dlp có sẵn không
-            if (!await IsYtDlpAvailableAsync())
-            {
-                LogMessage?.Invoke(this, $"[Douyin] ⚠️ yt-dlp không có sẵn, bỏ qua Douyin...");
-                return videos;
-            }
+            LogMessage?.Invoke(this, $"[Douyin] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
 
-            // 🔄 TỰ ĐỘNG DỊCH sang tiếng Trung nếu cần
-            var searchKeyword = keyword;
-            if (!IsChineseText(keyword))
-            {
-                LogMessage?.Invoke(this, $"[Douyin] 🌐 Phát hiện keyword không phải tiếng Trung, đang dịch...");
-                searchKeyword = await TranslateToChineseAsync(keyword);
-                LogMessage?.Invoke(this, $"[Douyin] 🌐 Đã dịch: \"{keyword}\" → \"{searchKeyword}\"");
-            }
-
-            LogMessage?.Invoke(this, $"[Douyin] 🔍 Đang săn video: \"{searchKeyword}\"...");
-            LogMessage?.Invoke(this, $"[Douyin] ⚡ Sử dụng yt-dlp để bypass anti-bot...");
-
+            // Sử dụng Playwright scraper - Douyin KHÔNG cần VPN
             try
             {
-                // Douyin trending/search thông qua yt-dlp - dùng searchKeyword đã dịch
-                var trendingVideos = await GetDouyinTrendingAsync(searchKeyword, options.MaxResults);
+                LogMessage?.Invoke(this, "[Douyin] ⚡ Đang tìm kiếm video...");
                 
-                foreach (var video in trendingVideos)
+                _douyinScraper ??= new DouyinScraperService();
+                _douyinScraper.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
+
+                var douyinVideos = await _douyinScraper.SearchVideosAsync(keyword, options.MaxResults);
+
+                foreach (var douyinVideo in douyinVideos)
                 {
-                    // Bỏ qua filter MinViews nếu là 0 (để lấy được video dù không có view count)
-                    if (options.MinViews == 0 || video.ViewCount >= options.MinViews)
+                    if (options.MinViews > 0 && douyinVideo.ViewCount < options.MinViews) continue;
+
+                    var video = new HuntedVideo
                     {
-                        video.ViralScore = CalculateViralScore(video);
-                        videos.Add(video);
-                    }
+                        Platform = "Douyin",
+                        VideoId = douyinVideo.VideoId,
+                        Title = douyinVideo.Title,
+                        Author = douyinVideo.Author,
+                        ViewCount = douyinVideo.ViewCount,
+                        LikeCount = douyinVideo.LikeCount,
+                        Duration = douyinVideo.Duration,
+                        ThumbnailUrl = douyinVideo.ThumbnailUrl,
+                        VideoUrl = douyinVideo.VideoUrl
+                    };
+                    video.ViralScore = CalculateViralScore(video);
+                    videos.Add(video);
                 }
 
-                LogMessage?.Invoke(this, $"[Douyin] ✓ Tìm thấy {videos.Count} video");
+                if (videos.Count > 0)
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ✓ Tìm thấy {videos.Count} video!");
+                    return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+                }
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[Douyin] ❌ Lỗi: {ex.Message}");
+                LogMessage?.Invoke(this, $"[Douyin] ⚠️ Lỗi: {ex.Message}");
             }
 
-            return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+            // Fallback message
+            if (videos.Count == 0)
+            {
+                LogMessage?.Invoke(this, "[Douyin] ℹ️ Không tìm được video. Có thể do:");
+                LogMessage?.Invoke(this, "[Douyin]    1. Douyin có CAPTCHA cần xác minh");
+                LogMessage?.Invoke(this, "[Douyin]    2. Trình duyệt chưa được cài đặt");
+                LogMessage?.Invoke(this, "[Douyin] 💡 Vui lòng cài đặt lại hoặc thử keyword khác");
+            }
+
+            return videos;
         }
 
         /// <summary>
-        /// 🎯 TIKTOK HUNTER - Bypass bảo mật TikTok Quốc tế
+        /// 🎯 TIKTOK HUNTER - Dùng popular users vì yt-dlp không hỗ trợ search
+        /// Lưu ý: tiktok:tag và tiktok:search đều BROKEN
         /// </summary>
         public async Task<List<HuntedVideo>> HuntTikTokAsync(string keyword, HuntOptions? options = null)
         {
             options ??= new HuntOptions();
             var videos = new List<HuntedVideo>();
 
-            // Kiểm tra yt-dlp có sẵn không
+            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video cho keyword: \"{keyword}\"...");
+
+            // Phương pháp 1: Sử dụng Playwright scraper (ưu tiên)
+            try
+            {
+                LogMessage?.Invoke(this, "[TikTok] ⚡ Đang tìm kiếm video...");
+                
+                _tikTokScraper ??= new TikTokScraperService();
+                _tikTokScraper.LogMessage += (s, msg) => LogMessage?.Invoke(this, msg);
+
+                var tikTokVideos = await _tikTokScraper.SearchVideosAsync(keyword, options.MaxResults);
+
+                foreach (var tikTokVideo in tikTokVideos)
+                {
+                    if (options.MinViews > 0 && tikTokVideo.ViewCount < options.MinViews) continue;
+
+                    var video = new HuntedVideo
+                    {
+                        Platform = "TikTok",
+                        VideoId = tikTokVideo.VideoId,
+                        Title = tikTokVideo.Title,
+                        Author = tikTokVideo.Author,
+                        ViewCount = tikTokVideo.ViewCount,
+                        LikeCount = tikTokVideo.LikeCount,
+                        Duration = tikTokVideo.Duration,
+                        ThumbnailUrl = tikTokVideo.ThumbnailUrl,
+                        VideoUrl = tikTokVideo.VideoUrl
+                    };
+                    video.ViralScore = CalculateViralScore(video);
+                    videos.Add(video);
+                }
+
+                if (videos.Count > 0)
+                {
+                    LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video!");
+                    return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[TikTok] ⚠️ Lỗi: {ex.Message}");
+                LogMessage?.Invoke(this, "[TikTok] 🔄 Đang thử phương pháp khác...");
+            }
+
+            // Phương pháp 2: Fallback - Lấy từ các TikTok users phổ biến
             if (!await IsYtDlpAvailableAsync())
             {
-                LogMessage?.Invoke(this, $"[TikTok] ⚠️ yt-dlp không có sẵn, bỏ qua TikTok...");
+                LogMessage?.Invoke(this, "[TikTok] ⚠️ Công cụ hỗ trợ không có sẵn");
                 return videos;
             }
 
-            LogMessage?.Invoke(this, $"[TikTok] 🔍 Đang săn video: \"{keyword}\"...");
-
             try
             {
-                // Sử dụng yt-dlp với hashtag URL (phương pháp ổn định nhất)
-                // TikTok search page không hoạt động tốt với yt-dlp
-                var searchUrls = new[]
-                {
-                    $"https://www.tiktok.com/tag/{HttpUtility.UrlEncode(keyword.Replace(" ", ""))}"
-                };
-
-                foreach (var url in searchUrls)
+                LogMessage?.Invoke(this, "[TikTok] ℹ️ Fallback: Lấy video từ các user phổ biến...");
+                var popularUsers = GetTikTokPopularUsers(keyword);
+                
+                foreach (var userUrl in popularUsers)
                 {
                     try
                     {
-                        LogMessage?.Invoke(this, $"[TikTok] 🔄 Đang crawl hashtag: #{keyword.Replace(" ", "")}...");
-                        var result = await RunYtDlpExtractAsync(url, "TikTok", options.MaxResults);
+                        LogMessage?.Invoke(this, $"[TikTok] 🔄 Crawl: {userUrl}...");
+                        var result = await RunYtDlpExtractAsync(userUrl, "TikTok", Math.Max(5, options.MaxResults / popularUsers.Count));
                         
                         foreach (var video in result)
                         {
-                            if (video.ViewCount >= options.MinViews)
+                            var matchesKeyword = string.IsNullOrEmpty(keyword) || 
+                                (video.Title?.ToLower().Contains(keyword.ToLower()) == true) ||
+                                (video.Description?.ToLower().Contains(keyword.ToLower()) == true);
+                            
+                            if (matchesKeyword && (options.MinViews == 0 || video.ViewCount >= options.MinViews))
                             {
                                 video.ViralScore = CalculateViralScore(video);
                                 if (!videos.Any(v => v.VideoId == video.VideoId))
@@ -400,11 +457,16 @@ namespace KennDev.VideoTools.Services
                                 }
                             }
                         }
+
+                        if (videos.Count >= options.MaxResults) break;
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        LogMessage?.Invoke(this, $"[TikTok] ⚠️ Lỗi crawl {userUrl}: {ex.Message}");
+                    }
                 }
 
-                LogMessage?.Invoke(this, $"[TikTok] ✓ Tìm thấy {videos.Count} video");
+                LogMessage?.Invoke(this, $"[TikTok] ✓ Fallback tìm thấy {videos.Count} video");
             }
             catch (Exception ex)
             {
@@ -412,6 +474,40 @@ namespace KennDev.VideoTools.Services
             }
 
             return videos.OrderByDescending(v => v.ViralScore).Take(options.MaxResults).ToList();
+        }
+
+        /// <summary>
+        /// Lấy danh sách TikTok users phổ biến theo category/keyword
+        /// </summary>
+        private List<string> GetTikTokPopularUsers(string keyword)
+        {
+            // Danh sách các TikTok users phổ biến theo category
+            var categoryUsers = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["funny"] = new() { "@tiktok", "@khaby.lame", "@bellapoarch", "@charlidamelio" },
+                ["dance"] = new() { "@charlidamelio", "@addisonre", "@bellapoarch", "@willsmith" },
+                ["food"] = new() { "@gordonramsayofficial", "@salt_bae", "@foodie" },
+                ["music"] = new() { "@tiktok", "@bellapoarch", "@dojacat", "@lizzo" },
+                ["comedy"] = new() { "@khaby.lame", "@comedycentral", "@snoopdogg" },
+                ["game"] = new() { "@ninja", "@pewdiepie", "@mrbeast" },
+                ["beauty"] = new() { "@jamescharles", "@charlidamelio", "@addisonre" },
+                ["travel"] = new() { "@tiktok", "@natgeo", "@explorepage" },
+                ["fitness"] = new() { "@willsmith", "@therock", "@gymshark" },
+                ["pet"] = new() { "@tiktok", "@dogs", "@cats" },
+                ["default"] = new() { "@tiktok", "@khaby.lame", "@charlidamelio", "@bellapoarch", "@mrbeast" },
+            };
+
+            // Tìm category phù hợp
+            foreach (var category in categoryUsers.Keys)
+            {
+                if (keyword.ToLower().Contains(category))
+                {
+                    return categoryUsers[category].Select(u => $"https://www.tiktok.com/{u}").ToList();
+                }
+            }
+
+            // Mặc định
+            return categoryUsers["default"].Select(u => $"https://www.tiktok.com/{u}").ToList();
         }
 
         /// <summary>
@@ -428,7 +524,7 @@ namespace KennDev.VideoTools.Services
             {
                 if (!await IsYtDlpAvailableAsync())
                 {
-                    LogMessage?.Invoke(this, $"[YouTube] ⚠️ yt-dlp không có sẵn");
+                    LogMessage?.Invoke(this, $"[YouTube] ⚠️ Công cụ hỗ trợ không có sẵn");
                     return videos;
                 }
 
@@ -470,7 +566,7 @@ namespace KennDev.VideoTools.Services
                            $"--user-agent \"{UserAgents[0]}\" " +
                            "--socket-timeout 45 --retries 3";
 
-                LogMessage?.Invoke(this, $"[{platform}] 🔄 Đang chạy yt-dlp search (max {maxItems})...");
+                LogMessage?.Invoke(this, $"[{platform}] 🔄 Đang tìm kiếm (max {maxItems})...");
 
                 var psi = new ProcessStartInfo
                 {
@@ -517,7 +613,7 @@ namespace KennDev.VideoTools.Services
 
                 // Parse từng dòng JSON
                 var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                LogMessage?.Invoke(this, $"[{platform}] 📦 Nhận được {lines.Length} kết quả từ yt-dlp");
+                LogMessage?.Invoke(this, $"[{platform}] 📦 Nhận được {lines.Length} kết quả");
 
                 foreach (var line in lines)
                 {
@@ -576,12 +672,12 @@ namespace KennDev.VideoTools.Services
                 {
                     var errMsg = errors.ToString();
                     if (errMsg.Length > 200) errMsg = errMsg.Substring(0, 200);
-                    LogMessage?.Invoke(this, $"[{platform}] ⚠️ yt-dlp: {errMsg}");
+                    LogMessage?.Invoke(this, $"[{platform}] ⚠️ Lỗi: {errMsg}");
                 }
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[{platform}] ❌ yt-dlp error: {ex.Message}");
+                LogMessage?.Invoke(this, $"[{platform}] ❌ Lỗi tìm kiếm: {ex.Message}");
             }
 
             return videos;
@@ -761,20 +857,111 @@ namespace KennDev.VideoTools.Services
 
             try
             {
-                LogMessage?.Invoke(this, $"[Douyin] 🔄 Đang crawl với keyword: {keyword}");
+                LogMessage?.Invoke(this, $"[Douyin] 🔄 Đang tìm kiếm: {keyword}");
 
-                // Thử dùng yt-dlp với douyin search URL
+                // Thử phương pháp 1: Dùng douyinsearch (giống bilisearch)
+                try
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ⚡ Thử douyinsearch extractor...");
+                    var searchQuery = $"douyinsearch{maxItems}:{keyword}";
+                    
+                    var args = $"\"{searchQuery}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
+                               $"--user-agent \"{UserAgents[2]}\" " +
+                               "--socket-timeout 45 --retries 3";
+
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = _ytDlpPath,
+                        Arguments = args,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        StandardOutputEncoding = Encoding.UTF8
+                    };
+
+                    using var process = new Process { StartInfo = psi };
+                    var output = new StringBuilder();
+                    var errors = new StringBuilder();
+
+                    process.OutputDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data)) output.AppendLine(e.Data);
+                    };
+                    
+                    process.ErrorDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data)) errors.AppendLine(e.Data);
+                    };
+
+                    process.Start();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    
+                    var completed = await Task.Run(() => process.WaitForExit(60000));
+                    if (!completed) 
+                    {
+                        process.Kill();
+                        LogMessage?.Invoke(this, "[Douyin] ⏱️ Timeout");
+                    }
+
+                    var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var line in lines)
+                    {
+                        if (!line.TrimStart().StartsWith("{")) continue;
+                        try
+                        {
+                            var json = JsonDocument.Parse(line);
+                            var root = json.RootElement;
+
+                            videos.Add(new HuntedVideo
+                            {
+                                Platform = "Douyin",
+                                VideoId = GetSafeString(root, "id"),
+                                Title = GetSafeString(root, "title") ?? GetSafeString(root, "description") ?? "Untitled",
+                                Author = GetSafeString(root, "uploader") ?? GetSafeString(root, "channel") ?? "Unknown",
+                                ViewCount = GetSafeLong(root, "view_count"),
+                                LikeCount = GetSafeLong(root, "like_count"),
+                                Duration = TimeSpan.FromSeconds(GetSafeDouble(root, "duration")),
+                                ThumbnailUrl = GetSafeString(root, "thumbnail"),
+                                VideoUrl = GetSafeString(root, "webpage_url") ?? GetSafeString(root, "url")
+                            });
+                        }
+                        catch { }
+                    }
+                    
+                    if (videos.Count > 0)
+                    {
+                        LogMessage?.Invoke(this, $"[Douyin] ✓ douyinsearch tìm thấy {videos.Count} video");
+                        return videos;
+                    }
+                    else
+                    {
+                        var errorMsg = errors.ToString();
+                        if (!string.IsNullOrEmpty(errorMsg))
+                        {
+                            LogMessage?.Invoke(this, $"[Douyin] ⚠️ douyinsearch error: {errorMsg.Substring(0, Math.Min(200, errorMsg.Length))}");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogMessage?.Invoke(this, $"[Douyin] ⚠️ douyinsearch failed: {ex.Message}");
+                }
+
+                // Fallback: Thử search URL trực tiếp
+                LogMessage?.Invoke(this, $"[Douyin] 🔄 Thử phương pháp dự phòng (search URL)...");
                 var searchUrl = $"https://www.douyin.com/search/{HttpUtility.UrlEncode(keyword)}";
                 
-                var args = $"\"{searchUrl}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
+                var args2 = $"\"{searchUrl}\" --flat-playlist --dump-json --no-warnings --ignore-errors " +
                            $"--playlist-end {maxItems} " +
                            $"--user-agent \"{UserAgents[2]}\" " +
                            "--socket-timeout 45 --retries 3";
 
-                var psi = new ProcessStartInfo
+                var psi2 = new ProcessStartInfo
                 {
                     FileName = _ytDlpPath,
-                    Arguments = args,
+                    Arguments = args2,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,
@@ -782,22 +969,22 @@ namespace KennDev.VideoTools.Services
                     StandardOutputEncoding = Encoding.UTF8
                 };
 
-                using var process = new Process { StartInfo = psi };
-                var output = new StringBuilder();
+                using var process2 = new Process { StartInfo = psi2 };
+                var output2 = new StringBuilder();
 
-                process.OutputDataReceived += (s, e) =>
+                process2.OutputDataReceived += (s, e) =>
                 {
-                    if (!string.IsNullOrEmpty(e.Data)) output.AppendLine(e.Data);
+                    if (!string.IsNullOrEmpty(e.Data)) output2.AppendLine(e.Data);
                 };
 
-                process.Start();
-                process.BeginOutputReadLine();
+                process2.Start();
+                process2.BeginOutputReadLine();
                 
-                var completed = await Task.Run(() => process.WaitForExit(60000));
-                if (!completed) process.Kill();
+                var completed2 = await Task.Run(() => process2.WaitForExit(60000));
+                if (!completed2) process2.Kill();
 
-                var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines)
+                var lines2 = output2.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var line in lines2)
                 {
                     if (!line.TrimStart().StartsWith("{")) continue;
                     try
@@ -809,19 +996,19 @@ namespace KennDev.VideoTools.Services
                         {
                             Platform = "Douyin",
                             VideoId = GetSafeString(root, "id"),
-                            Title = GetSafeString(root, "title"),
-                            Author = GetSafeString(root, "uploader"),
+                            Title = GetSafeString(root, "title") ?? GetSafeString(root, "description") ?? "Untitled",
+                            Author = GetSafeString(root, "uploader") ?? GetSafeString(root, "channel") ?? "Unknown",
                             ViewCount = GetSafeLong(root, "view_count"),
                             LikeCount = GetSafeLong(root, "like_count"),
                             Duration = TimeSpan.FromSeconds(GetSafeDouble(root, "duration")),
                             ThumbnailUrl = GetSafeString(root, "thumbnail"),
-                            VideoUrl = GetSafeString(root, "webpage_url")
+                            VideoUrl = GetSafeString(root, "webpage_url") ?? GetSafeString(root, "url")
                         });
                     }
                     catch { }
                 }
 
-                LogMessage?.Invoke(this, $"[Douyin] 📦 Crawl được {videos.Count} video");
+                LogMessage?.Invoke(this, $"[Douyin] 📦 Tổng cộng tìm được {videos.Count} video");
             }
             catch (Exception ex)
             {
@@ -1260,51 +1447,199 @@ namespace KennDev.VideoTools.Services
             
             // Đếm số ký tự Trung Quốc
             int chineseCount = 0;
+            int totalChars = 0;
+            
             foreach (char c in text)
             {
-                // Unicode range cho tiếng Trung: 4E00-9FFF (CJK Unified Ideographs)
-                if (c >= 0x4E00 && c <= 0x9FFF)
+                // Bỏ qua khoảng trắng và ký tự đặc biệt
+                if (!char.IsWhiteSpace(c) && !char.IsPunctuation(c))
                 {
-                    chineseCount++;
+                    totalChars++;
+                    // Unicode range cho tiếng Trung: 4E00-9FFF (CJK Unified Ideographs)
+                    if (c >= 0x4E00 && c <= 0x9FFF)
+                    {
+                        chineseCount++;
+                    }
                 }
             }
 
             // Nếu > 30% là tiếng Trung thì coi như là tiếng Trung
-            return (double)chineseCount / text.Length > 0.3;
+            return totalChars > 0 && (double)chineseCount / totalChars > 0.3;
         }
 
         /// <summary>
         /// Dịch text sang tiếng Trung (Simplified Chinese)
-        /// Sử dụng Google Translate miễn phí
+        /// Sử dụng nhiều API miễn phí với fallback
         /// </summary>
         private async Task<string> TranslateToChineseAsync(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return text;
 
+            LogMessage?.Invoke(this, $"[Dịch] 🔄 Đang dịch: \"{text}\"");
+
+            // Thử Google Translate trước
             try
             {
-                var encodedText = HttpUtility.UrlEncode(text);
-                // sl=auto: tự động detect ngôn ngữ nguồn
-                // tl=zh-CN: dịch sang tiếng Trung giản thể
-                var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={encodedText}";
-
-                var response = await _httpClient.GetStringAsync(url);
-                
-                // Parse response: [[["translated","original",null,null,x]],null,"vi"]
-                var translated = ParseGoogleTranslateResponse(response);
-                
+                var translated = await TranslateViaGoogleAsync(text);
                 if (!string.IsNullOrEmpty(translated) && translated != text)
                 {
+                    LogMessage?.Invoke(this, $"[Dịch] ✓ Google Translate: \"{translated}\"");
                     return translated;
                 }
             }
             catch (Exception ex)
             {
-                LogMessage?.Invoke(this, $"[Translate] ⚠️ Lỗi dịch: {ex.Message}");
+                LogMessage?.Invoke(this, $"[Dịch] ⚠️ Google Translate lỗi: {ex.Message}");
             }
 
-            // Fallback: trả về text gốc nếu dịch lỗi
+            // Fallback 1: MyMemory API
+            try
+            {
+                var translated = await TranslateViaMyMemoryAsync(text);
+                if (!string.IsNullOrEmpty(translated) && translated != text)
+                {
+                    LogMessage?.Invoke(this, $"[Dịch] ✓ MyMemory: \"{translated}\"");
+                    return translated;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[Dịch] ⚠️ MyMemory lỗi: {ex.Message}");
+            }
+
+            // Fallback 2: Sử dụng từ điển cơ bản
+            var basicTranslation = GetBasicTranslation(text);
+            if (!string.IsNullOrEmpty(basicTranslation))
+            {
+                LogMessage?.Invoke(this, $"[Dịch] ✓ Từ điển cơ bản: \"{basicTranslation}\"");
+                return basicTranslation;
+            }
+
+            // Nếu tất cả đều fail, trả về text gốc
+            LogMessage?.Invoke(this, $"[Dịch] ⚠️ Không thể dịch, sử dụng từ khóa gốc");
             return text;
+        }
+
+        /// <summary>
+        /// Google Translate API
+        /// </summary>
+        private async Task<string> TranslateViaGoogleAsync(string text)
+        {
+            var encodedText = HttpUtility.UrlEncode(text);
+            // sl=auto: tự động detect ngôn ngữ nguồn
+            // tl=zh-CN: dịch sang tiếng Trung giản thể
+            var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={encodedText}";
+
+            var response = await _httpClient.GetStringAsync(url);
+            return ParseGoogleTranslateResponse(response);
+        }
+
+        /// <summary>
+        /// MyMemory Translation API (miễn phí, không cần key)
+        /// </summary>
+        private async Task<string> TranslateViaMyMemoryAsync(string text)
+        {
+            var encodedText = HttpUtility.UrlEncode(text);
+            // MyMemory API endpoint (1000 words/day miễn phí)
+            var url = $"https://api.mymemory.translated.net/get?q={encodedText}&langpair=vi|zh-CN";
+
+            var response = await _httpClient.GetStringAsync(url);
+            var json = JsonDocument.Parse(response);
+            
+            if (json.RootElement.TryGetProperty("responseData", out var data))
+            {
+                if (data.TryGetProperty("translatedText", out var translated))
+                {
+                    return translated.GetString() ?? text;
+                }
+            }
+
+            return text;
+        }
+
+        /// <summary>
+        /// Từ điển cơ bản cho các từ khóa phổ biến
+        /// </summary>
+        private static string GetBasicTranslation(string text)
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                // Chủ đề phổ biến
+                ["ẩm thực"] = "美食",
+                ["du lịch"] = "旅游",
+                ["âm nhạc"] = "音乐",
+                ["game"] = "游戏",
+                ["thể thao"] = "体育",
+                ["thời trang"] = "时尚",
+                ["công nghệ"] = "科技",
+                ["làm đẹp"] = "美容",
+                ["học tập"] = "学习",
+                ["giải trí"] = "娱乐",
+                ["phim ảnh"] = "电影",
+                ["động vật"] = "动物",
+                ["hài hước"] = "搞笑",
+                ["tin tức"] = "新闻",
+                ["review"] = "评测",
+                ["vlog"] = "日常",
+                ["dancing"] = "舞蹈",
+                ["nhảy múa"] = "舞蹈",
+                ["ca sĩ"] = "歌手",
+                ["diễn viên"] = "演员",
+                ["streamer"] = "主播",
+                ["makeup"] = "化妆",
+                ["trang điểm"] = "化妆",
+                ["nấu ăn"] = "做饭",
+                ["vẽ"] = "绘画",
+                ["nhiếp ảnh"] = "摄影",
+                ["xe"] = "汽车",
+                ["moto"] = "摩托",
+                ["smartphone"] = "智能手机",
+                ["laptop"] = "笔记本",
+                ["ai"] = "人工智能",
+                ["anime"] = "动漫",
+                ["cosplay"] = "角色扮演",
+                ["funny"] = "搞笑",
+                ["cute"] = "可爱",
+                ["viral"] = "病毒式传播",
+                ["trend"] = "趋势",
+                ["hot"] = "热门",
+                
+                // Từ khóa hành động
+                ["cách"] = "如何",
+                ["làm"] = "做",
+                ["học"] = "学",
+                ["top"] = "排行",
+                ["best"] = "最好",
+                ["mới"] = "新",
+                ["hay"] = "好",
+                ["đẹp"] = "美",
+                ["ngon"] = "好吃",
+            };
+
+            // Thử tìm exact match
+            if (dict.TryGetValue(text, out var translation))
+            {
+                return translation;
+            }
+
+            // Thử tìm partial match (từng từ)
+            var words = text.ToLower().Split(new[] { ' ', ',', '.', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+            var translatedWords = new List<string>();
+            
+            foreach (var word in words)
+            {
+                if (dict.TryGetValue(word, out var wordTranslation))
+                {
+                    translatedWords.Add(wordTranslation);
+                }
+            }
+
+            if (translatedWords.Count > 0)
+            {
+                return string.Join(" ", translatedWords);
+            }
+
+            return "";
         }
 
         /// <summary>

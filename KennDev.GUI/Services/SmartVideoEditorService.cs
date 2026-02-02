@@ -44,8 +44,7 @@ namespace KennDev.VideoTools.Services
             {
                 if (!string.IsNullOrEmpty(e.Data))
                 {
-                    // Simple progress parsing can be added here
-                    LogMessage?.Invoke(this, $"[FFmpeg] {e.Data}");
+                    // FFmpeg progress log removed - không hiển thị chi tiết kỹ thuật
                 }
             };
 

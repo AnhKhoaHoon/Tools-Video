@@ -260,7 +260,7 @@ namespace KennDev.VideoTools.Services
                 if (File.Exists(_ytDlpPath))
                     return;
 
-                LogMessage?.Invoke(this, "[Setup] Đang tải yt-dlp...");
+                LogMessage?.Invoke(this, "[Setup] Đang cài đặt công cụ hỗ trợ...");
                 
                 var toolsDir = Path.GetDirectoryName(_ytDlpPath)!;
                 Directory.CreateDirectory(toolsDir);
@@ -271,7 +271,7 @@ namespace KennDev.VideoTools.Services
                 var bytes = await client.GetByteArrayAsync(downloadUrl);
                 await File.WriteAllBytesAsync(_ytDlpPath, bytes);
                 
-                LogMessage?.Invoke(this, "[Setup] ✓ Đã tải yt-dlp thành công!");
+                LogMessage?.Invoke(this, "[Setup] ✓ Cài đặt hoàn tất!");
             }
             finally
             {
@@ -284,7 +284,7 @@ namespace KennDev.VideoTools.Services
         /// </summary>
         private async Task RunProcessAsync(string fileName, string arguments, DownloadTask task)
         {
-            LogMessage?.Invoke(this, $"[Download] {Path.GetFileName(fileName)} {arguments}");
+            // Log removed - không hiển thị chi tiết kỹ thuật
 
             var startInfo = new ProcessStartInfo
             {

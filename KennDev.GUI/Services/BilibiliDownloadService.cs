@@ -539,7 +539,7 @@ namespace KennDev.VideoTools.Services
             string ffmpegPath = FindFFmpeg();
             if (string.IsNullOrEmpty(ffmpegPath))
             {
-                LogMessage?.Invoke(this, "  [⚠️] Không tìm thấy ffmpeg, giữ file video riêng");
+                LogMessage?.Invoke(this, "  [⚠️] Không thể ghép video và audio, giữ file video riêng");
                 File.Move(videoPath, outputPath, true);
                 return;
             }
@@ -566,10 +566,7 @@ namespace KennDev.VideoTools.Services
                 while (!process.StandardError.EndOfStream)
                 {
                     var line = await process.StandardError.ReadLineAsync();
-                    if (!string.IsNullOrEmpty(line) && line.Contains("time="))
-                    {
-                        LogMessage?.Invoke(this, $"  [🔧] FFmpeg: {line.Trim()}");
-                    }
+                    // FFmpeg progress log removed - không hiển thị chi tiết kỹ thuật
                 }
             }, cancellationToken);
 
@@ -584,14 +581,14 @@ namespace KennDev.VideoTools.Services
                 if (!process.HasExited)
                 {
                     process.Kill(true);
-                    LogMessage?.Invoke(this, "  [✗] Đã hủy FFmpeg");
+                    LogMessage?.Invoke(this, "  [✗] Đã hủy xử lý video");
                 }
                 throw;
             }
 
             if (process.ExitCode != 0)
             {
-                LogMessage?.Invoke(this, $"  [⚠️] FFmpeg failed with code {process.ExitCode}, giữ file video riêng");
+                LogMessage?.Invoke(this, "  [⚠️] Không thể ghép video và audio, giữ file video riêng");
                 File.Move(videoPath, outputPath, true);
             }
         }

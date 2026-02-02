@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
@@ -34,6 +36,7 @@ namespace KennDev.VideoTools
         
         // Video Player
         private DispatcherTimer _videoTimer;
+        private DispatcherTimer _webVideoTimer; // For WebView2 video tracking
         private bool _isDraggingSlider;
         private bool _isVideoPlaying;
         private TimeSpan _videoDuration;
@@ -97,6 +100,10 @@ namespace KennDev.VideoTools
             _videoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             _videoTimer.Tick += VideoTimer_Tick;
 
+            // WebView2 Video Timer for tracking embedded video progress
+            _webVideoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _webVideoTimer.Tick += WebVideoTimer_Tick;
+
             // Bind data
             DownloadQueueList.ItemsSource = DownloadQueue;
             SceneResultList.ItemsSource = SceneResults;
@@ -118,11 +125,95 @@ namespace KennDev.VideoTools
                 // Disable context menu and dev tools for cleaner experience
                 VideoPreviewBrowser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 VideoPreviewBrowser.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                
+                // Handle navigation completed to unmute and set volume
+                VideoPreviewBrowser.CoreWebView2.NavigationCompleted += async (s, e) =>
+                {
+                    if (e.IsSuccess)
+                    {
+                        // Wait a bit for video element to be ready
+                        await Task.Delay(500);
+                        
+                        // Unmute and set volume based on slider value
+                        var volume = VolumeSlider?.Value ?? 0.7;
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync($@"
+                                var video = document.querySelector('video');
+                                if (video) {{
+                                    video.muted = false;
+                                    video.volume = {volume};
+                                }}
+                            ");
+                            
+                            // Get video duration
+                            await UpdateVideoDuration();
+                            
+                            // Start timer to track progress
+                            _webVideoTimer.Start();
+                        }
+                        catch { }
+                    }
+                };
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"WebView2 init error: {ex.Message}");
             }
+        }
+
+        private async Task UpdateVideoDuration()
+        {
+            try
+            {
+                if (VideoPreviewBrowser.CoreWebView2 == null) return;
+                
+                var result = await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                    "var video = document.querySelector('video'); video ? video.duration : 0;");
+                
+                if (double.TryParse(result, out double duration) && duration > 0)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        VideoProgressSlider.Maximum = duration;
+                        VideoTotalTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(duration));
+                    });
+                }
+            }
+            catch { }
+        }
+
+        private async void WebVideoTimer_Tick(object? sender, EventArgs e)
+        {
+            try
+            {
+                if (VideoPreviewBrowser.Visibility != Visibility.Visible || 
+                    VideoPreviewBrowser.CoreWebView2 == null || 
+                    _isDraggingSlider)
+                    return;
+
+                var result = await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
+                    @"var video = document.querySelector('video'); 
+                      video ? JSON.stringify({currentTime: video.currentTime, duration: video.duration}) : null;");
+                
+                if (!string.IsNullOrEmpty(result) && result != "null")
+                {
+                    result = result.Trim('"').Replace("\\", "");
+                    var data = System.Text.Json.JsonDocument.Parse(result);
+                    var currentTime = data.RootElement.GetProperty("currentTime").GetDouble();
+                    var duration = data.RootElement.GetProperty("duration").GetDouble();
+                    
+                    if (duration > 0 && VideoProgressSlider.Maximum != duration)
+                    {
+                        VideoProgressSlider.Maximum = duration;
+                        VideoTotalTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(duration));
+                    }
+                    
+                    VideoProgressSlider.Value = currentTime;
+                    VideoCurrentTime.Text = FormatTimeSpan(TimeSpan.FromSeconds(currentTime));
+                }
+            }
+            catch { }
         }
 
         #region 🎯 Hunter Tab Events
@@ -284,75 +375,266 @@ namespace KennDev.VideoTools
         {
             _currentPreviewVideo = video;
             
+            // Show loading immediately
+            VideoPlaceholder.Visibility = Visibility.Collapsed;
+            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+            VideoPreviewPlayer.Visibility = Visibility.Collapsed;
+            
             // Update UI info
             PreviewVideoTitle.Text = video.Title;
             PreviewAuthor.Text = video.Author;
             PreviewPlatform.Text = video.Platform;
             PreviewViews.Text = video.ViewsDisplay + " views";
             PreviewDescription.Text = video.Description ?? "";
+            HunterStatusText.Text = $"⏳ Đang tải: {video.Title}...";
             
-            // Hide placeholder
-            VideoPlaceholder.Visibility = Visibility.Collapsed;
-            VideoLoadingIndicator.Visibility = Visibility.Visible;
+            // Stop both players immediately to prevent dual playback
+            // 1. Stop MediaElement (YouTube)
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Stop();
+                VideoPreviewPlayer.Source = null;
+            }
             
-            // Dùng WebView2 để embed video từ các platform
+            // 2. Stop WebView2 (Bilibili/others) - navigate to blank to stop playback
+            if (VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    // Navigate to blank page immediately to stop any playing video
+                    VideoPreviewBrowser.NavigateToString(@"
+                        <!DOCTYPE html>
+                        <html><head><meta charset='utf-8'></head>
+                        <body style='background:#000;'></body></html>");
+                }
+                catch { }
+            }
+            
             try
             {
-                // Ensure WebView2 is initialized
+                // Try to get direct video URL for YouTube using yt-dlp
+                if (video.Platform.ToLower() == "youtube" && !string.IsNullOrEmpty(video.VideoUrl))
+                {
+                    var directUrl = await GetYouTubeDirectUrlAsync(video.VideoUrl);
+                    if (!string.IsNullOrEmpty(directUrl))
+                    {
+                        // Play directly in MediaElement
+                        VideoPreviewBrowser.Visibility = Visibility.Collapsed;
+                        VideoPreviewPlayer.Visibility = Visibility.Visible;
+                        VideoPreviewPlayer.Source = new Uri(directUrl);
+                        VideoPreviewPlayer.Play();
+                        
+                        VideoLoadingIndicator.Visibility = Visibility.Collapsed;
+                        HunterStatusText.Text = $"▶ Đang phát: {video.Title}";
+                        return;
+                    }
+                }
+                
+                // Fallback to WebView2 embed for other platforms
                 if (VideoPreviewBrowser.CoreWebView2 == null)
                 {
                     await VideoPreviewBrowser.EnsureCoreWebView2Async();
                 }
                 
-                string embedUrl = GetEmbedUrl(video);
+                string embedHtml = GenerateEmbedHtml(video);
                 
                 VideoPreviewPlayer.Visibility = Visibility.Collapsed;
                 VideoPreviewBrowser.Visibility = Visibility.Visible;
                 
-                if (!string.IsNullOrEmpty(embedUrl))
-                {
-                    // Navigate directly to embed URL
-                    VideoPreviewBrowser.Source = new Uri(embedUrl);
-                }
-                else
-                {
-                    // Show fallback HTML
-                    string html = GenerateFallbackHtml(video);
-                    VideoPreviewBrowser.NavigateToString(html);
-                }
+                VideoPreviewBrowser.NavigateToString(embedHtml);
                 
                 VideoLoadingIndicator.Visibility = Visibility.Collapsed;
-                HunterStatusText.Text = $"Đang xem: {video.Title}";
+                HunterStatusText.Text = $"▶ Đang xem: {video.Title}";
             }
             catch (Exception ex)
             {
                 VideoLoadingIndicator.Visibility = Visibility.Collapsed;
                 VideoPlaceholder.Visibility = Visibility.Visible;
-                HunterStatusText.Text = $"Không thể tải preview: {ex.Message}";
+                HunterStatusText.Text = $"❌ Không thể tải preview: {ex.Message}";
             }
         }
 
-        private string GetEmbedUrl(HuntedVideo video)
+        private async Task<string> GetYouTubeDirectUrlAsync(string videoUrl)
         {
+            try
+            {
+                // Find yt-dlp
+                var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                if (!File.Exists(ytDlpPath))
+                {
+                    // Try system PATH
+                    ytDlpPath = "yt-dlp";
+                }
+                
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ytDlpPath,
+                    Arguments = $"-f \"best[height<=720]\" --get-url \"{videoUrl}\"",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                
+                using var process = System.Diagnostics.Process.Start(startInfo);
+                if (process == null) return "";
+                
+                var output = await process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                
+                if (process.ExitCode == 0 && !string.IsNullOrWhiteSpace(output))
+                {
+                    var url = output.Trim().Split('\n')[0].Trim();
+                    if (url.StartsWith("http"))
+                    {
+                        return url;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"yt-dlp error: {ex.Message}");
+            }
+            
+            return "";
+        }
+
+        private string GenerateEmbedHtml(HuntedVideo video)
+        {
+            string embedUrl = "";
+            bool canEmbed = false;
+            
             switch (video.Platform.ToLower())
             {
                 case "youtube":
-                    var ytMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? "", @"(?:v=|youtu\.be/)([^&\?]+)");
-                    if (ytMatch.Success)
-                    {
-                        return $"https://www.youtube.com/embed/{ytMatch.Groups[1].Value}?autoplay=1&rel=0";
-                    }
-                    break;
+                    // YouTube will be handled by yt-dlp, show fallback if reaching here
+                    return GenerateFallbackHtml(video);
                     
                 case "bilibili":
                     var bvMatch = System.Text.RegularExpressions.Regex.Match(video.VideoUrl ?? video.VideoId ?? "", @"(BV\w+)");
                     if (bvMatch.Success)
                     {
-                        return $"https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1";
+                        // Create wrapper HTML with player control API
+                        return $@"
+                            <!DOCTYPE html>
+                            <html>
+                            <head>
+                                <meta charset='utf-8'>
+                                <meta name='viewport' content='width=device-width, initial-scale=1'>
+                                <style>
+                                    * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+                                    html, body {{ 
+                                        width: 100%; 
+                                        height: 100%; 
+                                        background: #000; 
+                                        overflow: hidden; 
+                                    }}
+                                    iframe {{ 
+                                        width: 100%; 
+                                        height: 100%; 
+                                        border: none; 
+                                        display: block;
+                                    }}
+                                </style>
+                                <script>
+                                    let player;
+                                    let isPlaying = true;
+                                    
+                                    window.addEventListener('load', function() {{
+                                        player = document.querySelector('iframe');
+                                        
+                                        // Create global control functions
+                                        window.togglePlayPause = function() {{
+                                            if (!player) return;
+                                            try {{
+                                                // Send postMessage to Bilibili player
+                                                if (isPlaying) {{
+                                                    player.contentWindow.postMessage({{event: 'command', func: 'pauseVideo'}}, '*');
+                                                }} else {{
+                                                    player.contentWindow.postMessage({{event: 'command', func: 'playVideo'}}, '*');
+                                                }}
+                                                isPlaying = !isPlaying;
+                                            }} catch(e) {{
+                                                console.error('Toggle play/pause failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.seekTo = function(seconds) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'seekTo', args: [seconds]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Seek failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.setVolume = function(volume) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'setVolume', args: [volume * 100]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Set volume failed:', e);
+                                            }}
+                                        }};
+                                        
+                                        window.setPlaybackRate = function(rate) {{
+                                            if (!player) return;
+                                            try {{
+                                                player.contentWindow.postMessage({{event: 'command', func: 'setPlaybackRate', args: [rate]}}, '*');
+                                            }} catch(e) {{
+                                                console.error('Set playback rate failed:', e);
+                                            }}
+                                        }};
+                                    }});
+                                </script>
+                            </head>
+                            <body>
+                                <iframe src='https://player.bilibili.com/player.html?bvid={bvMatch.Groups[1].Value}&autoplay=1&high_quality=1' 
+                                        allowfullscreen 
+                                        allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+                                        referrerpolicy='strict-origin-when-cross-origin'></iframe>
+                            </body>
+                            </html>";
                     }
                     break;
             }
-            return "";
+
+            if (canEmbed && !string.IsNullOrEmpty(embedUrl))
+            {
+                return $@"
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <meta charset='utf-8'>
+                        <meta name='viewport' content='width=device-width, initial-scale=1'>
+                        <style>
+                            * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+                            html, body {{ 
+                                width: 100%; 
+                                height: 100%; 
+                                background: #000; 
+                                overflow: hidden; 
+                            }}
+                            iframe {{ 
+                                width: 100%; 
+                                height: 100%; 
+                                border: none; 
+                                display: block;
+                            }}
+                        </style>
+                    </head>
+                    <body>
+                        <iframe src='{embedUrl}' 
+                                allowfullscreen 
+                                allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+                                referrerpolicy='strict-origin-when-cross-origin'></iframe>
+                    </body>
+                    </html>";
+            }
+            
+            // Fallback for unsupported platforms
+            return GenerateFallbackHtml(video);
         }
 
         private string GenerateFallbackHtml(HuntedVideo video)
@@ -419,6 +701,61 @@ namespace KennDev.VideoTools
             VideoPreviewPlayer.Position = TimeSpan.Zero;
         }
 
+        private async Task StopCurrentVideoAsync()
+        {
+            // Stop MediaElement player
+            if (VideoPreviewPlayer.Source != null)
+            {
+                VideoPreviewPlayer.Stop();
+                VideoPreviewPlayer.Source = null;
+            }
+            
+            // Stop WebView2 video - MUST clear completely to stop background playback
+            if (VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    // First try to pause via JavaScript
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    if (platform == "bilibili")
+                    {
+                        // For Bilibili, try to pause video in iframe first
+                        try
+                        {
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(@"
+                                try {
+                                    var iframe = document.querySelector('iframe');
+                                    if (iframe && iframe.contentWindow) {
+                                        var video = iframe.contentWindow.document.querySelector('video');
+                                        if (video) {
+                                            video.pause();
+                                            video.src = '';
+                                        }
+                                    }
+                                } catch(e) {}");
+                        }
+                        catch { }
+                    }
+                    
+                    // Then navigate to blank page to fully stop any background media
+                    VideoPreviewBrowser.NavigateToString(@"
+                        <!DOCTYPE html>
+                        <html>
+                        <head><meta charset='utf-8'></head>
+                        <body style='background:#000;'></body>
+                        </html>");
+                    
+                    // Wait a bit for navigation to complete
+                    await Task.Delay(100);
+                }
+                catch { }
+            }
+            
+            // Stop timer
+            _videoTimer?.Stop();
+            PlayPauseButton.Content = "▶";
+        }
+
         // Note: VideoTimer_Tick is defined elsewhere and shared
 
         private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
@@ -438,10 +775,8 @@ namespace KennDev.VideoTools
                                 else video.pause(); 
                             }",
                         "bilibili" => @"
-                            var video = document.querySelector('video');
-                            if (video) { 
-                                if (video.paused) video.play(); 
-                                else video.pause(); 
+                            if (typeof togglePlayPause === 'function') {
+                                togglePlayPause();
                             }",
                         _ => ""
                     };
@@ -476,8 +811,14 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        "var video = document.querySelector('video'); if (video) video.currentTime -= 10;");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform == "bilibili"
+                        ? @"
+                            // Bilibili doesn't support relative seek easily, skip for now
+                            "
+                        : "var video = document.querySelector('video'); if (video) video.currentTime -= 10;";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
                 return;
@@ -496,8 +837,14 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        "var video = document.querySelector('video'); if (video) video.currentTime += 10;");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    string script = platform == "bilibili"
+                        ? @"
+                            // Bilibili doesn't support relative seek easily, skip for now
+                            "
+                        : "var video = document.querySelector('video'); if (video) video.currentTime += 10;";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
                 return;
@@ -516,9 +863,29 @@ namespace KennDev.VideoTools
             _isDraggingSlider = true;
         }
 
-        private void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
+            
+            // Seek in WebView2 video
+            if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
+            {
+                try
+                {
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var seekTime = VideoProgressSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili"
+                        ? $@"
+                            if (typeof seekTo === 'function') {{
+                                seekTo({seekTime});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.currentTime = {seekTime};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
+                }
+                catch { }
+            }
+            
             if (VideoPreviewPlayer.Source != null)
             {
                 VideoPreviewPlayer.Position = TimeSpan.FromSeconds(VideoProgressSlider.Value);
@@ -538,8 +905,16 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        $"var video = document.querySelector('video'); if (video) video.volume = {VolumeSlider.Value};");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var volumeValue = VolumeSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili" 
+                        ? $@"
+                            if (typeof setVolume === 'function') {{
+                                setVolume({volumeValue});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.volume = {volumeValue};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
             }
@@ -562,9 +937,16 @@ namespace KennDev.VideoTools
             {
                 try
                 {
-                    var muted = VolumeSlider.Value == 0 ? "true" : "false";
-                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                        $"var video = document.querySelector('video'); if (video) video.muted = {muted};");
+                    var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                    var volumeValue = VolumeSlider.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    string script = platform == "bilibili"
+                        ? $@"
+                            if (typeof setVolume === 'function') {{
+                                setVolume({volumeValue});
+                            }}"
+                        : $"var video = document.querySelector('video'); if (video) video.muted = {(VolumeSlider.Value == 0 ? "true" : "false")};";
+                    
+                    await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                 }
                 catch { }
             }
@@ -583,8 +965,16 @@ namespace KennDev.VideoTools
                     {
                         try
                         {
-                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(
-                                $"var video = document.querySelector('video'); if (video) video.playbackRate = {speed};");
+                            var platform = _currentPreviewVideo?.Platform?.ToLower() ?? "";
+                            var speedValue = speed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            string script = platform == "bilibili"
+                                ? $@"
+                                    if (typeof setPlaybackRate === 'function') {{
+                                        setPlaybackRate({speedValue});
+                                    }}"
+                                : $"var video = document.querySelector('video'); if (video) video.playbackRate = {speedValue};";
+                            
+                            await VideoPreviewBrowser.CoreWebView2.ExecuteScriptAsync(script);
                         }
                         catch { }
                     }
@@ -3180,6 +3570,19 @@ namespace KennDev.VideoTools
             if (number >= 1000)
                 return $"{number / 1000.0:F1}K";
             return number.ToString();
+        }
+
+        private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+                e.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Không thể mở link: {ex.Message}");
+            }
         }
     }
 
