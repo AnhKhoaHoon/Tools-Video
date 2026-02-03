@@ -124,6 +124,18 @@ namespace KennDev.VideoTools
         private TextBox SceneInputPath => AIToolsTabControl.SceneInputPathControl;
         private ListBox SceneResultList => AIToolsTabControl.SceneResultListControl;
 
+        // Download Tab Controls
+        private TextBox UrlTextBox => DownloadTabControl.UrlTextBoxControl;
+        private Border PlatformBadge => DownloadTabControl.PlatformBadgeControl;
+        private TextBlock PlatformIcon => DownloadTabControl.PlatformIconControl;
+        private TextBlock PlatformName => DownloadTabControl.PlatformNameControl;
+        private ComboBox PlatformCombo => DownloadTabControl.PlatformComboControl;
+        private ComboBox QualityCombo => DownloadTabControl.QualityComboControl;
+        private TextBox OutputPathTextBox => DownloadTabControl.OutputPathTextBoxControl;
+        private TextBox ConcurrentDownloadsBox => DownloadTabControl.ConcurrentDownloadsBoxControl;
+        private TextBlock QueueCountText => DownloadTabControl.QueueCountTextControl;
+        private ListBox DownloadQueueList => DownloadTabControl.DownloadQueueListControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -1227,7 +1239,7 @@ namespace KennDev.VideoTools
 
         #region Download Tab Events
 
-        private void PasteUrl_Click(object sender, RoutedEventArgs e)
+        public void PasteUrl_Click(object sender, RoutedEventArgs e)
         {
             if (Clipboard.ContainsText())
             {
@@ -1236,7 +1248,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void PlatformCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void PlatformCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // Cập nhật UI khi người dùng chọn platform
             if (PlatformCombo.SelectedIndex > 0)
@@ -1293,7 +1305,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BrowseOutput_Click(object sender, RoutedEventArgs e)
+        public void BrowseOutput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog();
             if (dialog.ShowDialog() == true)
@@ -1303,7 +1315,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void Download_Click(object sender, RoutedEventArgs e)
+        public async void Download_Click(object sender, RoutedEventArgs e)
         {
             var input = UrlTextBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -1411,7 +1423,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void AddToQueue_Click(object sender, RoutedEventArgs e)
+        public void AddToQueue_Click(object sender, RoutedEventArgs e)
         {
             var input = UrlTextBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -1445,18 +1457,18 @@ namespace KennDev.VideoTools
             UpdateQueueCount();
         }
 
-        private void StartAllQueue_Click(object sender, RoutedEventArgs e)
+        public void StartAllQueue_Click(object sender, RoutedEventArgs e)
         {
             // Queue tự động xử lý
             StatusText.Text = "▶ Đang xử lý hàng đợi...";
         }
 
-        private void PauseQueue_Click(object sender, RoutedEventArgs e)
+        public void PauseQueue_Click(object sender, RoutedEventArgs e)
         {
             StatusText.Text = "⏸ Đã tạm dừng";
         }
 
-        private void ClearQueue_Click(object sender, RoutedEventArgs e)
+        public void ClearQueue_Click(object sender, RoutedEventArgs e)
         {
             DownloadQueue.Clear();
             UpdateQueueCount();
