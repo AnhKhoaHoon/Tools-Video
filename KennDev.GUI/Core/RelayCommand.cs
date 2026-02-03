@@ -49,7 +49,43 @@ namespace KennDev.VideoTools.Core
     }
 
     /// <summary>
-    /// Generic Async Command cho các operations bất đồng bộ
+    /// Generic RelayCommand with typed parameter
+    /// </summary>
+    public class RelayCommand<T> : ICommand
+    {
+        private readonly Action<T?> _execute;
+        private readonly Predicate<T?>? _canExecute;
+
+        public RelayCommand(Action<T?> execute, Predicate<T?>? canExecute = null)
+        {
+            _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+            _canExecute = canExecute;
+        }
+
+        public event EventHandler? CanExecuteChanged
+        {
+            add => CommandManager.RequerySuggested += value;
+            remove => CommandManager.RequerySuggested -= value;
+        }
+
+        public bool CanExecute(object? parameter)
+        {
+            return _canExecute?.Invoke(parameter is T t ? t : default) ?? true;
+        }
+
+        public void Execute(object? parameter)
+        {
+            _execute(parameter is T t ? t : default);
+        }
+
+        public void RaiseCanExecuteChanged()
+        {
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// Async Command cho các operations bất đồng bộ
     /// </summary>
     public class AsyncRelayCommand : ICommand
     {
@@ -89,6 +125,56 @@ namespace KennDev.VideoTools.Core
             try
             {
                 await _execute(parameter);
+            }
+            finally
+            {
+                _isExecuting = false;
+                RaiseCanExecuteChanged();
+            }
+        }
+
+        public void RaiseCanExecuteChanged()
+        {
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// Generic AsyncRelayCommand with typed parameter
+    /// </summary>
+    public class AsyncRelayCommand<T> : ICommand
+    {
+        private readonly Func<T?, System.Threading.Tasks.Task> _execute;
+        private readonly Predicate<T?>? _canExecute;
+        private bool _isExecuting;
+
+        public AsyncRelayCommand(Func<T?, System.Threading.Tasks.Task> execute, Predicate<T?>? canExecute = null)
+        {
+            _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+            _canExecute = canExecute;
+        }
+
+        public event EventHandler? CanExecuteChanged
+        {
+            add => CommandManager.RequerySuggested += value;
+            remove => CommandManager.RequerySuggested -= value;
+        }
+
+        public bool CanExecute(object? parameter)
+        {
+            return !_isExecuting && (_canExecute?.Invoke(parameter is T t ? t : default) ?? true);
+        }
+
+        public async void Execute(object? parameter)
+        {
+            if (_isExecuting) return;
+
+            _isExecuting = true;
+            RaiseCanExecuteChanged();
+
+            try
+            {
+                await _execute(parameter is T t ? t : default);
             }
             finally
             {

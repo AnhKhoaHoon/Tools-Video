@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace KennDev.VideoTools.Models
 {
@@ -11,6 +12,15 @@ namespace KennDev.VideoTools.Models
         public TimeSpan Duration { get; set; }
         public string ThumbnailUrl { get; set; } = "";
         public int PageCount { get; set; }
+        public List<BilibiliPageInfo> Pages { get; set; } = new();
+    }
+
+    public class BilibiliPageInfo
+    {
+        public int Index { get; set; }
+        public string Title { get; set; } = "";
+        public int Duration { get; set; }
+        public string Cid { get; set; } = "";
     }
 
     public class BilibiliDownloadOptions

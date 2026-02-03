@@ -1,12 +1,11 @@
 using System;
-using System.Collections.ObjectModel;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using KennDev.VideoTools.Core;
 using KennDev.VideoTools.Core.DI;
-using KennDev.VideoTools.Core.Mediator;
 using KennDev.VideoTools.Interfaces;
+using KennDev.VideoTools.Services;
 
 namespace KennDev.VideoTools.ViewModels
 {
@@ -15,14 +14,17 @@ namespace KennDev.VideoTools.ViewModels
     /// </summary>
     public class ReviewViewModel : ViewModelBase, IDisposable
     {
-        private readonly IAutoReviewService _autoReview;
-        private readonly IMediator _mediator;
+        private readonly IAutoReviewService _service;
         private readonly AppConfiguration _config;
-        private CancellationTokenSource? _cancellationTokenSource;
 
-        #region Properties
+        private string _inputVideo = "";
+        public string InputVideo
+        {
+            get => _inputVideo;
+            set => SetProperty(ref _inputVideo, value);
+        }
 
-        private string _statusText = "Sẵn sàng review tự động...";
+        private string _statusText = "Chọn video để review tự động...";
         public string StatusText
         {
             get => _statusText;
@@ -40,169 +42,67 @@ namespace KennDev.VideoTools.ViewModels
         public bool IsReviewing
         {
             get => _isReviewing;
-            set
-            {
-                if (SetProperty(ref _isReviewing, value))
-                {
-                    StartCommand?.RaiseCanExecuteChanged();
-                    StopCommand?.RaiseCanExecuteChanged();
-                }
-            }
+            set => SetProperty(ref _isReviewing, value);
         }
 
-        // Review Options
-        private string _videoFolder = "";
-        public string VideoFolder
-        {
-            get => _videoFolder;
-            set => SetProperty(ref _videoFolder, value);
-        }
-
-        private int _intervalSeconds = 30;
-        public int IntervalSeconds
-        {
-            get => _intervalSeconds;
-            set => SetProperty(ref _intervalSeconds, value);
-        }
-
-        private bool _autoLike = true;
-        public bool AutoLike
-        {
-            get => _autoLike;
-            set => SetProperty(ref _autoLike, value);
-        }
-
-        private bool _autoFollow;
-        public bool AutoFollow
-        {
-            get => _autoFollow;
-            set => SetProperty(ref _autoFollow, value);
-        }
-
-        private bool _autoComment;
-        public bool AutoComment
-        {
-            get => _autoComment;
-            set => SetProperty(ref _autoComment, value);
-        }
-
-        // Statistics
-        private int _totalViewed;
-        public int TotalViewed
-        {
-            get => _totalViewed;
-            set => SetProperty(ref _totalViewed, value);
-        }
-
-        private int _totalLiked;
-        public int TotalLiked
-        {
-            get => _totalLiked;
-            set => SetProperty(ref _totalLiked, value);
-        }
-
-        private string _totalTime = "00:00:00";
-        public string TotalTime
-        {
-            get => _totalTime;
-            set => SetProperty(ref _totalTime, value);
-        }
-
-        public ObservableCollection<string> ReviewLogs { get; } = new();
-        public ObservableCollection<string> CommentTemplates { get; } = new()
-        {
-            "Great video! 👍",
-            "Thanks for sharing!",
-            "Very helpful content",
-            "Amazing work! 🎉"
-        };
-
-        #endregion
-
-        #region Commands
-
-        public RelayCommand BrowseFolderCommand { get; }
-        public AsyncRelayCommand StartCommand { get; }
-        public RelayCommand StopCommand { get; }
-        public RelayCommand ClearLogsCommand { get; }
-        public RelayCommand AddTemplateCommand { get; }
-
-        #endregion
+        public RelayCommand BrowseCommand { get; }
+        public AsyncRelayCommand ReviewCommand { get; }
 
         public ReviewViewModel()
         {
-            _autoReview = ServiceLocator.Current.Resolve<IAutoReviewService>();
-            _mediator = ServiceLocator.Current.Resolve<IMediator>();
+            _service = ServiceLocator.Current.Resolve<IAutoReviewService>();
             _config = ServiceLocator.Current.Resolve<AppConfiguration>();
 
-            // Set default folder
-            VideoFolder = _config.OutputPath;
-
-            // Wire up service events
-            _autoReview.LogMessage += (s, msg) =>
+            _service.LogMessage += (s, msg) => StatusText = msg;
+            _service.ProgressChanged += (s, e) =>
+            {
                 Application.Current.Dispatcher.Invoke(() =>
                 {
-                    ReviewLogs.Insert(0, $"[{DateTime.Now:HH:mm:ss}] {msg}");
-                    StatusText = msg;
-                    while (ReviewLogs.Count > 200) ReviewLogs.RemoveAt(ReviewLogs.Count - 1);
+                    Progress = e.Percent;
+                    StatusText = $"🔄 {e.Stage}: {e.Percent}% - {e.Message}";
                 });
+            };
 
-            _autoReview.ProgressChanged += (s, p) =>
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    Progress = p;
-                    UpdateStatistics();
-                });
-
-            // Initialize commands
-            BrowseFolderCommand = new RelayCommand(_ => ExecuteBrowseFolder());
-            StartCommand = new AsyncRelayCommand(ExecuteStartAsync, () => !IsReviewing);
-            StopCommand = new RelayCommand(_ => ExecuteStop(), _ => IsReviewing);
-            ClearLogsCommand = new RelayCommand(_ => ReviewLogs.Clear());
-            AddTemplateCommand = new RelayCommand(_ => CommentTemplates.Add("New template..."));
+            BrowseCommand = new RelayCommand(Browse);
+            ReviewCommand = new AsyncRelayCommand(ReviewAsync, () => !IsReviewing && !string.IsNullOrEmpty(InputVideo));
         }
 
-        #region Command Implementations
-
-        private void ExecuteBrowseFolder()
+        private void Browse()
         {
-            var dialog = new Ookii.Dialogs.Wpf.VistaFolderBrowserDialog
+            var dialog = new OpenFileDialog
             {
-                Description = "Chọn thư mục chứa video",
-                UseDescriptionForTitle = true
+                Filter = "Video files|*.mp4;*.mkv;*.avi;*.mov|All files|*.*",
+                Title = "Chọn video để review"
             };
 
             if (dialog.ShowDialog() == true)
             {
-                VideoFolder = dialog.SelectedPath;
+                InputVideo = dialog.FileName;
+                StatusText = $"Đã chọn: {System.IO.Path.GetFileName(InputVideo)}";
             }
         }
 
-        private async Task ExecuteStartAsync()
+        private async Task ReviewAsync()
         {
+            IsReviewing = true;
+            Progress = 0;
+
             try
             {
-                IsReviewing = true;
-                _cancellationTokenSource = new CancellationTokenSource();
-
-                StatusText = "🚀 Bắt đầu auto review...";
-
+                StatusText = "🔄 Đang review video...";
                 var options = new AutoReviewOptions
                 {
-                    VideoFolder = VideoFolder,
-                    IntervalSeconds = IntervalSeconds,
-                    AutoLike = AutoLike,
-                    AutoFollow = AutoFollow,
-                    AutoComment = AutoComment,
-                    CommentTemplates = new string[CommentTemplates.Count]
+                    OutputPath = _config.OutputPath,
+                    AddSubtitles = true,
+                    OutputLanguage = "vi"
                 };
-                CommentTemplates.CopyTo(options.CommentTemplates, 0);
 
-                await _autoReview.StartReviewAsync(options, _cancellationTokenSource.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                StatusText = "⏹ Đã dừng review";
+                var result = await _service.CreateAutoReviewAsync(InputVideo, options);
+
+                if (result.Success)
+                    StatusText = $"✅ Hoàn thành: {result.OutputVideo}";
+                else
+                    StatusText = $"❌ Lỗi: {result.ErrorMessage}";
             }
             catch (Exception ex)
             {
@@ -214,26 +114,6 @@ namespace KennDev.VideoTools.ViewModels
             }
         }
 
-        private void ExecuteStop()
-        {
-            _autoReview.StopReview();
-            _cancellationTokenSource?.Cancel();
-        }
-
-        private void UpdateStatistics()
-        {
-            var stats = _autoReview.GetStatistics();
-            TotalViewed = stats.TotalViewed;
-            TotalLiked = stats.TotalLiked;
-            TotalTime = stats.TotalTime.ToString(@"hh\:mm\:ss");
-        }
-
-        #endregion
-
-        public void Dispose()
-        {
-            _cancellationTokenSource?.Cancel();
-            _cancellationTokenSource?.Dispose();
-        }
+        public void Dispose() { }
     }
 }

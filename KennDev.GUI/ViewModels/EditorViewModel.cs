@@ -1,11 +1,10 @@
 using System;
-using System.Collections.ObjectModel;
-using System.Threading;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using KennDev.VideoTools.Core;
 using KennDev.VideoTools.Core.DI;
-using KennDev.VideoTools.Core.Mediator;
 using KennDev.VideoTools.Interfaces;
 
 namespace KennDev.VideoTools.ViewModels
@@ -15,12 +14,8 @@ namespace KennDev.VideoTools.ViewModels
     /// </summary>
     public class EditorViewModel : ViewModelBase, IDisposable
     {
-        private readonly IVideoEditorService _videoEditor;
-        private readonly IMediator _mediator;
+        private readonly IVideoEditorService _service;
         private readonly AppConfiguration _config;
-        private CancellationTokenSource? _cancellationTokenSource;
-
-        #region Properties
 
         private string _inputPath = "";
         public string InputPath
@@ -47,123 +42,66 @@ namespace KennDev.VideoTools.ViewModels
         public bool IsProcessing
         {
             get => _isProcessing;
-            set
-            {
-                if (SetProperty(ref _isProcessing, value))
-                {
-                    TrimCommand?.RaiseCanExecuteChanged();
-                    ExtractAudioCommand?.RaiseCanExecuteChanged();
-                    CompressCommand?.RaiseCanExecuteChanged();
-                }
-            }
+            set => SetProperty(ref _isProcessing, value);
         }
 
-        // Trim options
-        private TimeSpan _trimStart;
+        private TimeSpan _trimStart = TimeSpan.Zero;
         public TimeSpan TrimStart
         {
             get => _trimStart;
             set => SetProperty(ref _trimStart, value);
         }
 
-        private TimeSpan _trimEnd;
+        private TimeSpan _trimEnd = TimeSpan.FromMinutes(1);
         public TimeSpan TrimEnd
         {
             get => _trimEnd;
             set => SetProperty(ref _trimEnd, value);
         }
 
-        // Compress options
-        private int _compressQuality = 23;
-        public int CompressQuality
-        {
-            get => _compressQuality;
-            set => SetProperty(ref _compressQuality, value);
-        }
-
-        // Extract audio options
-        private string _audioFormat = "mp3";
-        public string AudioFormat
-        {
-            get => _audioFormat;
-            set => SetProperty(ref _audioFormat, value);
-        }
-
-        public ObservableCollection<string> EditorLogs { get; } = new();
-        public ObservableCollection<string> AudioFormatOptions { get; } = new() { "mp3", "aac", "wav", "flac" };
-
-        #endregion
-
-        #region Commands
-
-        public RelayCommand BrowseInputCommand { get; }
+        public RelayCommand BrowseCommand { get; }
         public AsyncRelayCommand TrimCommand { get; }
         public AsyncRelayCommand ExtractAudioCommand { get; }
-        public AsyncRelayCommand CompressCommand { get; }
-        public RelayCommand CancelCommand { get; }
-
-        #endregion
 
         public EditorViewModel()
         {
-            _videoEditor = ServiceLocator.Current.Resolve<IVideoEditorService>();
-            _mediator = ServiceLocator.Current.Resolve<IMediator>();
+            _service = ServiceLocator.Current.Resolve<IVideoEditorService>();
             _config = ServiceLocator.Current.Resolve<AppConfiguration>();
 
-            // Wire up service events
-            _videoEditor.LogMessage += (s, msg) =>
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    EditorLogs.Insert(0, $"[{DateTime.Now:HH:mm:ss}] {msg}");
-                    StatusText = msg;
-                });
-
-            _videoEditor.ProgressChanged += (s, p) =>
+            _service.LogMessage += (s, msg) => StatusText = msg;
+            _service.ProgressChanged += (s, p) =>
+            {
                 Application.Current.Dispatcher.Invoke(() => Progress = p);
+            };
 
-            // Initialize commands
-            BrowseInputCommand = new RelayCommand(_ => ExecuteBrowseInput());
-            TrimCommand = new AsyncRelayCommand(ExecuteTrimAsync, () => !string.IsNullOrEmpty(InputPath) && !IsProcessing);
-            ExtractAudioCommand = new AsyncRelayCommand(ExecuteExtractAudioAsync, () => !string.IsNullOrEmpty(InputPath) && !IsProcessing);
-            CompressCommand = new AsyncRelayCommand(ExecuteCompressAsync, () => !string.IsNullOrEmpty(InputPath) && !IsProcessing);
-            CancelCommand = new RelayCommand(_ => _cancellationTokenSource?.Cancel(), _ => IsProcessing);
+            BrowseCommand = new RelayCommand(Browse);
+            TrimCommand = new AsyncRelayCommand(TrimAsync, () => !IsProcessing && !string.IsNullOrEmpty(InputPath));
+            ExtractAudioCommand = new AsyncRelayCommand(ExtractAudioAsync, () => !IsProcessing && !string.IsNullOrEmpty(InputPath));
         }
 
-        #region Command Implementations
-
-        private void ExecuteBrowseInput()
+        private void Browse()
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog
+            var dialog = new OpenFileDialog
             {
-                Filter = "Video files|*.mp4;*.mkv;*.avi;*.mov;*.webm|All files|*.*",
+                Filter = "Video files|*.mp4;*.mkv;*.avi;*.mov|All files|*.*",
                 Title = "Chọn video"
             };
 
             if (dialog.ShowDialog() == true)
             {
                 InputPath = dialog.FileName;
-                StatusText = $"📹 Đã chọn: {System.IO.Path.GetFileName(InputPath)}";
+                StatusText = $"Đã chọn: {System.IO.Path.GetFileName(InputPath)}";
             }
         }
 
-        private async Task ExecuteTrimAsync()
+        private async Task TrimAsync()
         {
+            IsProcessing = true;
             try
             {
-                IsProcessing = true;
-                _cancellationTokenSource = new CancellationTokenSource();
-
-                var outputPath = GetOutputPath("_trimmed");
                 StatusText = "✂️ Đang cắt video...";
-
-                var result = await _videoEditor.TrimVideoAsync(
-                    InputPath, TrimStart, TrimEnd, outputPath, _cancellationTokenSource.Token);
-
-                if (!string.IsNullOrEmpty(result))
-                {
-                    StatusText = $"✅ Đã cắt: {System.IO.Path.GetFileName(result)}";
-                    _mediator.Publish(new OpenInExplorerMessage(result, SelectFile: true));
-                }
+                var output = await _service.TrimVideoAsync(InputPath, TrimStart, TrimEnd);
+                StatusText = $"✅ Đã cắt: {output}";
             }
             catch (Exception ex)
             {
@@ -175,24 +113,14 @@ namespace KennDev.VideoTools.ViewModels
             }
         }
 
-        private async Task ExecuteExtractAudioAsync()
+        private async Task ExtractAudioAsync()
         {
+            IsProcessing = true;
             try
             {
-                IsProcessing = true;
-                _cancellationTokenSource = new CancellationTokenSource();
-
-                var outputPath = GetOutputPath($".{AudioFormat}", changeExtension: true);
-                StatusText = "🎵 Đang tách audio...";
-
-                var result = await _videoEditor.ExtractAudioAsync(
-                    InputPath, outputPath, AudioFormat, _cancellationTokenSource.Token);
-
-                if (!string.IsNullOrEmpty(result))
-                {
-                    StatusText = $"✅ Đã tách: {System.IO.Path.GetFileName(result)}";
-                    _mediator.Publish(new OpenInExplorerMessage(result, SelectFile: true));
-                }
+                StatusText = "🎵 Đang trích xuất audio...";
+                var output = await _service.ExtractAudioAsync(InputPath);
+                StatusText = $"✅ Đã xuất: {output}";
             }
             catch (Exception ex)
             {
@@ -204,49 +132,6 @@ namespace KennDev.VideoTools.ViewModels
             }
         }
 
-        private async Task ExecuteCompressAsync()
-        {
-            try
-            {
-                IsProcessing = true;
-                _cancellationTokenSource = new CancellationTokenSource();
-
-                var outputPath = GetOutputPath("_compressed");
-                StatusText = "📦 Đang nén video...";
-
-                var result = await _videoEditor.CompressVideoAsync(
-                    InputPath, outputPath, CompressQuality, _cancellationTokenSource.Token);
-
-                if (!string.IsNullOrEmpty(result))
-                {
-                    StatusText = $"✅ Đã nén: {System.IO.Path.GetFileName(result)}";
-                    _mediator.Publish(new OpenInExplorerMessage(result, SelectFile: true));
-                }
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"❌ Lỗi: {ex.Message}";
-            }
-            finally
-            {
-                IsProcessing = false;
-            }
-        }
-
-        private string GetOutputPath(string suffix, bool changeExtension = false)
-        {
-            var fileName = System.IO.Path.GetFileNameWithoutExtension(InputPath);
-            var ext = changeExtension ? suffix : System.IO.Path.GetExtension(InputPath);
-            var newName = changeExtension ? $"{fileName}{ext}" : $"{fileName}{suffix}{ext}";
-            return System.IO.Path.Combine(_config.OutputPath, newName);
-        }
-
-        #endregion
-
-        public void Dispose()
-        {
-            _cancellationTokenSource?.Cancel();
-            _cancellationTokenSource?.Dispose();
-        }
+        public void Dispose() { }
     }
 }

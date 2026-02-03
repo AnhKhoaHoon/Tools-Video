@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using KennDev.VideoTools.Interfaces;
+using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
 
 namespace KennDev.VideoTools.Core
@@ -19,43 +21,30 @@ namespace KennDev.VideoTools.Core
         private readonly DownloadService _service;
 
         public event EventHandler<string>? LogMessage;
-        public event EventHandler<double>? ProgressChanged;
+        public event EventHandler<DownloadProgressEventArgs>? ProgressChanged;
         public event EventHandler<DownloadCompletedEventArgs>? DownloadCompleted;
 
         public DownloadServiceAdapter(DownloadService service)
         {
             _service = service;
-            
-            // Forward events
             _service.LogMessage += (s, e) => LogMessage?.Invoke(this, e);
             _service.ProgressChanged += (s, e) => ProgressChanged?.Invoke(this, e);
-            _service.DownloadCompleted += (s, e) => DownloadCompleted?.Invoke(this, 
-                new DownloadCompletedEventArgs { FilePath = e ?? "", Success = !string.IsNullOrEmpty(e) });
+            _service.DownloadCompleted += (s, e) => DownloadCompleted?.Invoke(this, e);
         }
 
-        public async Task<string?> DownloadAsync(string url, string outputPath, CancellationToken cancellationToken = default)
+        public string AddToQueue(string url, DownloadOptions options)
         {
-            return await _service.DownloadVideoAsync(url, outputPath);
+            return _service.AddToQueue(url, options);
         }
 
-        public async Task<string?> DownloadAsync(string url, string outputPath, DownloadServiceOptions options, CancellationToken cancellationToken = default)
+        public async Task<VideoInfo?> GetVideoInfoAsync(string url)
         {
-            // TODO: Apply options
-            return await _service.DownloadVideoAsync(url, outputPath);
+            return await _service.GetVideoInfoAsync(url);
         }
 
-        public async Task<VideoInfo?> GetVideoInfoAsync(string url, CancellationToken cancellationToken = default)
+        public Platform DetectPlatform(string url)
         {
-            var info = await _service.GetVideoInfoAsync(url);
-            if (info == null) return null;
-
-            return new VideoInfo
-            {
-                Title = info.Title,
-                Author = info.Author,
-                Duration = TimeSpan.FromSeconds(info.Duration),
-                Thumbnail = info.Thumbnail
-            };
+            return _service.DetectPlatform(url);
         }
     }
 
@@ -77,37 +66,14 @@ namespace KennDev.VideoTools.Core
             _service.ProgressChanged += (s, e) => ProgressChanged?.Invoke(this, e);
         }
 
-        public async Task<BilibiliVideoInfo?> GetVideoInfoAsync(string url, CancellationToken cancellationToken = default)
+        public async Task<BilibiliVideoInfo> GetVideoInfoAsync(string url)
         {
-            var info = await _service.GetVideoInfoAsync(url);
-            if (info == null) return null;
-
-            return new BilibiliVideoInfo
-            {
-                Bvid = info.Bvid,
-                Title = info.Title,
-                Author = info.Author,
-                Cover = info.Cover,
-                Duration = (int)info.Duration,
-                Views = info.Views,
-                Pages = info.Pages.ConvertAll(p => new BilibiliPageInfo
-                {
-                    Index = p.Index,
-                    Title = p.Title,
-                    Duration = (int)p.Duration
-                })
-            };
+            return await _service.GetVideoInfoAsync(url);
         }
 
-        public async Task<string?> DownloadAsync(Models.BilibiliDownloadOptions options, CancellationToken cancellationToken = default)
+        public async Task DownloadAsync(string url, string savePath, BilibiliDownloadOptions options, CancellationToken cancellationToken = default)
         {
-            return await _service.DownloadAsync(options, cancellationToken);
-        }
-
-        public async Task<System.Collections.Generic.IEnumerable<BilibiliVideoInfo>> GetPlaylistAsync(string url, CancellationToken cancellationToken = default)
-        {
-            var info = await GetVideoInfoAsync(url, cancellationToken);
-            return info != null ? new[] { info } : Array.Empty<BilibiliVideoInfo>();
+            await _service.DownloadAsync(url, savePath, options, cancellationToken);
         }
     }
 
@@ -127,17 +93,17 @@ namespace KennDev.VideoTools.Core
             _service.LogMessage += (s, e) => LogMessage?.Invoke(this, e);
         }
 
-        public async Task<Models.HuntResult> HuntAllPlatformsAsync(string keyword, Models.HuntOptions options, CancellationToken cancellationToken = default)
+        public async Task<HuntResult> HuntAllPlatformsAsync(string keyword, HuntOptions options)
         {
             return await _service.HuntAllPlatformsAsync(keyword, options);
         }
 
-        public async Task<System.Collections.Generic.IEnumerable<string>> GetBilibiliHotKeywordsAsync(CancellationToken cancellationToken = default)
+        public async Task<IEnumerable<string>> GetBilibiliHotKeywordsAsync()
         {
             return await _service.GetBilibiliHotKeywordsAsync();
         }
 
-        public async Task<string> DownloadVideoAsync(Models.HuntedVideo video, string outputPath, CancellationToken cancellationToken = default)
+        public async Task<string> DownloadVideoAsync(HuntedVideo video, string outputPath)
         {
             return await _service.DownloadVideoAsync(video, outputPath);
         }
@@ -161,29 +127,24 @@ namespace KennDev.VideoTools.Core
             _service.ProgressChanged += (s, e) => ProgressChanged?.Invoke(this, e);
         }
 
-        public async Task<string?> TrimVideoAsync(string inputPath, TimeSpan start, TimeSpan end, string outputPath, CancellationToken cancellationToken = default)
+        public async Task<string> TrimVideoAsync(string inputPath, TimeSpan start, TimeSpan end, string? outputPath = null)
         {
             return await _service.TrimVideoAsync(inputPath, start, end, outputPath);
         }
 
-        public async Task<string?> MergeVideosAsync(string[] inputPaths, string outputPath, CancellationToken cancellationToken = default)
+        public async Task<string> ConcatenateVideosAsync(List<string> inputPaths, string outputPath)
         {
-            return await _service.MergeVideosAsync(inputPaths, outputPath);
+            return await _service.ConcatenateVideosAsync(inputPaths, outputPath);
         }
 
-        public async Task<string?> ExtractAudioAsync(string inputPath, string outputPath, string format = "mp3", CancellationToken cancellationToken = default)
+        public async Task<string> ExtractAudioAsync(string videoPath, string? outputPath = null)
         {
-            return await _service.ExtractAudioAsync(inputPath, outputPath, format);
+            return await _service.ExtractAudioAsync(videoPath, outputPath);
         }
 
-        public async Task<string?> CompressVideoAsync(string inputPath, string outputPath, int quality = 23, CancellationToken cancellationToken = default)
+        public async Task<string> AddWatermarkAsync(string inputPath, string watermarkPath, WatermarkOptions options, string? outputPath = null)
         {
-            return await _service.CompressVideoAsync(inputPath, outputPath, quality);
-        }
-
-        public async Task<string?> AddWatermarkAsync(string inputPath, string watermarkPath, string outputPath, WatermarkPosition position = WatermarkPosition.BottomRight, CancellationToken cancellationToken = default)
-        {
-            return await _service.AddWatermarkAsync(inputPath, watermarkPath, outputPath, position.ToString());
+            return await _service.AddWatermarkAsync(inputPath, watermarkPath, options, outputPath);
         }
     }
 
@@ -203,33 +164,14 @@ namespace KennDev.VideoTools.Core
             _service.LogMessage += (s, e) => LogMessage?.Invoke(this, e);
         }
 
-        public async Task<string?> GenerateScriptAsync(string keyword, string style = "normal", CancellationToken cancellationToken = default)
+        public async Task<string> TextToSpeechAsync(string text, string outputPath, VoiceOptions options)
         {
-            return await _service.GenerateScriptAsync(keyword, style);
+            return await _service.TextToSpeechAsync(text, outputPath, options);
         }
 
-        public async Task<VideoAnalysisResult?> AnalyzeVideoAsync(string videoPath, CancellationToken cancellationToken = default)
+        public async Task<TranscriptionResult> SpeechToTextAsync(string audioPath, TranscriptionOptions options)
         {
-            var result = await _service.AnalyzeVideoAsync(videoPath);
-            if (result == null) return null;
-
-            return new VideoAnalysisResult
-            {
-                Summary = result.Summary,
-                Tags = result.Tags,
-                KeyMoments = result.KeyMoments,
-                EngagementScore = result.EngagementScore
-            };
-        }
-
-        public async Task<string[]> SuggestThumbnailsAsync(string videoPath, CancellationToken cancellationToken = default)
-        {
-            return await _service.SuggestThumbnailsAsync(videoPath);
-        }
-
-        public async Task<string[]> GenerateSEOTagsAsync(string title, string description, CancellationToken cancellationToken = default)
-        {
-            return await _service.GenerateSEOTagsAsync(title, description);
+            return await _service.SpeechToTextAsync(audioPath, options);
         }
     }
 
@@ -242,7 +184,7 @@ namespace KennDev.VideoTools.Core
         private readonly AutoReviewService _service;
 
         public event EventHandler<string>? LogMessage;
-        public event EventHandler<double>? ProgressChanged;
+        public event EventHandler<AutoReviewProgress>? ProgressChanged;
 
         public AutoReviewServiceAdapter(AutoReviewService service)
         {
@@ -251,35 +193,9 @@ namespace KennDev.VideoTools.Core
             _service.ProgressChanged += (s, e) => ProgressChanged?.Invoke(this, e);
         }
 
-        public async Task StartReviewAsync(AutoReviewOptions options, CancellationToken cancellationToken = default)
+        public async Task<AutoReviewResult> CreateAutoReviewAsync(string inputVideo, AutoReviewOptions options)
         {
-            await _service.StartReviewAsync(new Services.AutoReviewOptions
-            {
-                VideoFolder = options.VideoFolder,
-                IntervalSeconds = options.IntervalSeconds,
-                AutoLike = options.AutoLike,
-                AutoFollow = options.AutoFollow,
-                AutoComment = options.AutoComment,
-                CommentTemplates = options.CommentTemplates
-            }, cancellationToken);
-        }
-
-        public void StopReview()
-        {
-            _service.StopReview();
-        }
-
-        public ReviewStatistics GetStatistics()
-        {
-            var stats = _service.GetStatistics();
-            return new ReviewStatistics
-            {
-                TotalViewed = stats.TotalViewed,
-                TotalLiked = stats.TotalLiked,
-                TotalFollowed = stats.TotalFollowed,
-                TotalCommented = stats.TotalCommented,
-                TotalTime = stats.TotalTime
-            };
+            return await _service.CreateAutoReviewAsync(inputVideo, options);
         }
     }
 
@@ -299,19 +215,9 @@ namespace KennDev.VideoTools.Core
             _service.LogMessage += (s, e) => LogMessage?.Invoke(this, e);
         }
 
-        public async Task<string?> TranslateAsync(string text, string fromLanguage, string toLanguage, CancellationToken cancellationToken = default)
+        public async Task<string?> TranslateAsync(string text, string targetLanguage, string? sourceLanguage = null)
         {
-            return await _service.TranslateAsync(text, fromLanguage, toLanguage);
-        }
-
-        public async Task<string?> TranslateSubtitleAsync(string inputPath, string toLanguage, string outputPath, CancellationToken cancellationToken = default)
-        {
-            return await _service.TranslateSubtitleAsync(inputPath, toLanguage, outputPath);
-        }
-
-        public async Task<string?> DetectLanguageAsync(string text, CancellationToken cancellationToken = default)
-        {
-            return await _service.DetectLanguageAsync(text);
+            return await _service.TranslateAsync(text, targetLanguage, sourceLanguage);
         }
     }
 

@@ -1,25 +1,23 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using KennDev.VideoTools.Core;
 using KennDev.VideoTools.Core.DI;
-using KennDev.VideoTools.Core.Mediator;
 using KennDev.VideoTools.Interfaces;
+using KennDev.VideoTools.Services;
 
 namespace KennDev.VideoTools.ViewModels
 {
     /// <summary>
     /// ViewModel cho AI Tools Tab
     /// </summary>
-    public class AIToolsViewModel : ViewModelBase
+    public class AIToolsViewModel : ViewModelBase, IDisposable
     {
-        private readonly IAIService _aiService;
-        private readonly ITranslationService _translator;
-        private readonly IMediator _mediator;
+        private readonly IAIService _service;
+        private readonly AppConfiguration _config;
 
-        #region Properties
-
-        private string _statusText = "Sẵn sàng sử dụng AI...";
+        private string _statusText = "AI Tools sẵn sàng...";
         public string StatusText
         {
             get => _statusText;
@@ -30,156 +28,72 @@ namespace KennDev.VideoTools.ViewModels
         public bool IsProcessing
         {
             get => _isProcessing;
-            set
-            {
-                if (SetProperty(ref _isProcessing, value))
-                {
-                    GenerateScriptCommand?.RaiseCanExecuteChanged();
-                    TranslateCommand?.RaiseCanExecuteChanged();
-                    GenerateTagsCommand?.RaiseCanExecuteChanged();
-                }
-            }
+            set => SetProperty(ref _isProcessing, value);
         }
 
-        // Script Generator
-        private string _scriptKeyword = "";
-        public string ScriptKeyword
+        // TTS
+        private string _ttsText = "";
+        public string TTSText
         {
-            get => _scriptKeyword;
-            set => SetProperty(ref _scriptKeyword, value);
+            get => _ttsText;
+            set => SetProperty(ref _ttsText, value);
         }
 
-        private string _scriptStyle = "normal";
-        public string ScriptStyle
+        private string _ttsVoice = "vi-VN-HoaiMyNeural";
+        public string TTSVoice
         {
-            get => _scriptStyle;
-            set => SetProperty(ref _scriptStyle, value);
+            get => _ttsVoice;
+            set => SetProperty(ref _ttsVoice, value);
         }
 
-        private string _generatedScript = "";
-        public string GeneratedScript
+        // STT
+        private string _audioPath = "";
+        public string AudioPath
         {
-            get => _generatedScript;
-            set => SetProperty(ref _generatedScript, value);
+            get => _audioPath;
+            set => SetProperty(ref _audioPath, value);
         }
 
-        // Translation
-        private string _sourceText = "";
-        public string SourceText
+        private string _transcriptionResult = "";
+        public string TranscriptionResult
         {
-            get => _sourceText;
-            set => SetProperty(ref _sourceText, value);
+            get => _transcriptionResult;
+            set => SetProperty(ref _transcriptionResult, value);
         }
 
-        private string _translatedText = "";
-        public string TranslatedText
-        {
-            get => _translatedText;
-            set => SetProperty(ref _translatedText, value);
-        }
-
-        private string _sourceLanguage = "auto";
-        public string SourceLanguage
-        {
-            get => _sourceLanguage;
-            set => SetProperty(ref _sourceLanguage, value);
-        }
-
-        private string _targetLanguage = "vi";
-        public string TargetLanguage
-        {
-            get => _targetLanguage;
-            set => SetProperty(ref _targetLanguage, value);
-        }
-
-        // SEO Tags
-        private string _seoTitle = "";
-        public string SeoTitle
-        {
-            get => _seoTitle;
-            set => SetProperty(ref _seoTitle, value);
-        }
-
-        private string _seoDescription = "";
-        public string SeoDescription
-        {
-            get => _seoDescription;
-            set => SetProperty(ref _seoDescription, value);
-        }
-
-        private string _generatedTags = "";
-        public string GeneratedTags
-        {
-            get => _generatedTags;
-            set => SetProperty(ref _generatedTags, value);
-        }
-
-        public System.Collections.ObjectModel.ObservableCollection<string> StyleOptions { get; } = new()
-        {
-            "normal", "funny", "educational", "dramatic", "casual"
-        };
-
-        public System.Collections.ObjectModel.ObservableCollection<string> LanguageOptions { get; } = new()
-        {
-            "auto", "vi", "en", "zh", "ja", "ko", "th"
-        };
-
-        #endregion
-
-        #region Commands
-
-        public AsyncRelayCommand GenerateScriptCommand { get; }
-        public AsyncRelayCommand TranslateCommand { get; }
-        public AsyncRelayCommand GenerateTagsCommand { get; }
-        public RelayCommand CopyScriptCommand { get; }
-        public RelayCommand CopyTranslationCommand { get; }
-        public RelayCommand CopyTagsCommand { get; }
-
-        #endregion
+        public AsyncRelayCommand TTSCommand { get; }
+        public RelayCommand BrowseAudioCommand { get; }
+        public AsyncRelayCommand STTCommand { get; }
 
         public AIToolsViewModel()
         {
-            _aiService = ServiceLocator.Current.Resolve<IAIService>();
-            _translator = ServiceLocator.Current.Resolve<ITranslationService>();
-            _mediator = ServiceLocator.Current.Resolve<IMediator>();
+            _service = ServiceLocator.Current.Resolve<IAIService>();
+            _config = ServiceLocator.Current.Resolve<AppConfiguration>();
 
-            // Wire up service events
-            _aiService.LogMessage += (s, msg) =>
-                Application.Current.Dispatcher.Invoke(() => StatusText = msg);
+            _service.LogMessage += (s, msg) => StatusText = msg;
 
-            _translator.LogMessage += (s, msg) =>
-                Application.Current.Dispatcher.Invoke(() => StatusText = msg);
-
-            // Initialize commands
-            GenerateScriptCommand = new AsyncRelayCommand(ExecuteGenerateScriptAsync, () => !IsProcessing && !string.IsNullOrWhiteSpace(ScriptKeyword));
-            TranslateCommand = new AsyncRelayCommand(ExecuteTranslateAsync, () => !IsProcessing && !string.IsNullOrWhiteSpace(SourceText));
-            GenerateTagsCommand = new AsyncRelayCommand(ExecuteGenerateTagsAsync, () => !IsProcessing && !string.IsNullOrWhiteSpace(SeoTitle));
-            
-            CopyScriptCommand = new RelayCommand(_ => CopyToClipboard(GeneratedScript));
-            CopyTranslationCommand = new RelayCommand(_ => CopyToClipboard(TranslatedText));
-            CopyTagsCommand = new RelayCommand(_ => CopyToClipboard(GeneratedTags));
+            TTSCommand = new AsyncRelayCommand(GenerateTTSAsync, () => !IsProcessing && !string.IsNullOrWhiteSpace(TTSText));
+            BrowseAudioCommand = new RelayCommand(BrowseAudio);
+            STTCommand = new AsyncRelayCommand(TranscribeAsync, () => !IsProcessing && !string.IsNullOrEmpty(AudioPath));
         }
 
-        #region Command Implementations
-
-        private async Task ExecuteGenerateScriptAsync()
+        private async Task GenerateTTSAsync()
         {
+            IsProcessing = true;
             try
             {
-                IsProcessing = true;
-                StatusText = "🤖 Đang tạo script...";
+                StatusText = "🎤 Đang tạo voice...";
+                var outputPath = System.IO.Path.Combine(_config.OutputPath, $"tts_{DateTime.Now:yyyyMMdd_HHmmss}.mp3");
+                var options = new VoiceOptions
+                {
+                    Voice = TTSVoice,
+                    Language = "vi",
+                    SpeedRate = 0,
+                    Pitch = 0
+                };
 
-                var result = await _aiService.GenerateScriptAsync(ScriptKeyword, ScriptStyle);
-                
-                if (!string.IsNullOrEmpty(result))
-                {
-                    GeneratedScript = result;
-                    StatusText = "✅ Đã tạo script thành công!";
-                }
-                else
-                {
-                    StatusText = "❌ Không thể tạo script";
-                }
+                var result = await _service.TextToSpeechAsync(TTSText, outputPath, options);
+                StatusText = $"✅ Đã tạo: {result}";
             }
             catch (Exception ex)
             {
@@ -191,24 +105,31 @@ namespace KennDev.VideoTools.ViewModels
             }
         }
 
-        private async Task ExecuteTranslateAsync()
+        private void BrowseAudio()
         {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "Audio files|*.mp3;*.wav;*.m4a;*.aac|Video files|*.mp4;*.mkv;*.avi|All files|*.*",
+                Title = "Chọn file audio/video"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                AudioPath = dialog.FileName;
+                StatusText = $"Đã chọn: {System.IO.Path.GetFileName(AudioPath)}";
+            }
+        }
+
+        private async Task TranscribeAsync()
+        {
+            IsProcessing = true;
             try
             {
-                IsProcessing = true;
-                StatusText = "🌐 Đang dịch...";
-
-                var result = await _translator.TranslateAsync(SourceText, SourceLanguage, TargetLanguage);
-                
-                if (!string.IsNullOrEmpty(result))
-                {
-                    TranslatedText = result;
-                    StatusText = "✅ Đã dịch thành công!";
-                }
-                else
-                {
-                    StatusText = "❌ Không thể dịch";
-                }
+                StatusText = "📝 Đang chuyển giọng nói thành văn bản...";
+                var options = new TranscriptionOptions { Language = "vi", Model = "base" };
+                var result = await _service.SpeechToTextAsync(AudioPath, options);
+                TranscriptionResult = result.FullText;
+                StatusText = $"✅ Hoàn thành - Ngôn ngữ: {result.DetectedLanguage}";
             }
             catch (Exception ex)
             {
@@ -220,44 +141,6 @@ namespace KennDev.VideoTools.ViewModels
             }
         }
 
-        private async Task ExecuteGenerateTagsAsync()
-        {
-            try
-            {
-                IsProcessing = true;
-                StatusText = "🏷️ Đang tạo tags SEO...";
-
-                var tags = await _aiService.GenerateSEOTagsAsync(SeoTitle, SeoDescription);
-                
-                if (tags != null && tags.Length > 0)
-                {
-                    GeneratedTags = string.Join(", ", tags);
-                    StatusText = $"✅ Đã tạo {tags.Length} tags!";
-                }
-                else
-                {
-                    StatusText = "❌ Không thể tạo tags";
-                }
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"❌ Lỗi: {ex.Message}";
-            }
-            finally
-            {
-                IsProcessing = false;
-            }
-        }
-
-        private void CopyToClipboard(string text)
-        {
-            if (!string.IsNullOrEmpty(text))
-            {
-                Clipboard.SetText(text);
-                StatusText = "📋 Đã copy vào clipboard!";
-            }
-        }
-
-        #endregion
+        public void Dispose() { }
     }
 }

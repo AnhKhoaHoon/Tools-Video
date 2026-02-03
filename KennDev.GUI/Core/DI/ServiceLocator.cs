@@ -43,7 +43,9 @@ namespace KennDev.VideoTools.Core.DI
         /// <summary>
         /// Register singleton (1 instance duy nhất)
         /// </summary>
-        public void RegisterSingleton<TInterface, TImplementation>() where TImplementation : TInterface, new()
+        public void RegisterSingleton<TInterface, TImplementation>() 
+            where TInterface : class 
+            where TImplementation : class, TInterface, new()
         {
             RegisterSingleton<TInterface>(new TImplementation());
         }
