@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using KennDev.VideoTools.Util;
 
 namespace KennDev.VideoTools.Services
 {
@@ -25,7 +26,6 @@ namespace KennDev.VideoTools.Services
     {
         private readonly HttpClient _httpClient;
         private readonly string _basePath;
-        private string _ytDlpPath; // Không readonly vì có thể thay đổi khi tìm thấy trong PATH
         private TikTokScraperService? _tikTokScraper; // Playwright-based scraper
         private DouyinScraperService? _douyinScraper; // Playwright-based scraper for Douyin
 
@@ -40,19 +40,9 @@ namespace KennDev.VideoTools.Services
             "Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
         };
 
-        private const string YT_DLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-
         public ContentHunterService(string basePath)
         {
             _basePath = basePath;
-            
-            // Đặt yt-dlp trong thư mục tools của app
-            var toolsDir = Path.Combine(_basePath, "tools");
-            if (!Directory.Exists(toolsDir))
-            {
-                Directory.CreateDirectory(toolsDir);
-            }
-            _ytDlpPath = Path.Combine(toolsDir, "yt-dlp.exe");
 
             var handler = new HttpClientHandler
             {
@@ -89,13 +79,13 @@ namespace KennDev.VideoTools.Services
                 if (_ytDlpAvailable.HasValue) return _ytDlpAvailable.Value;
 
                 // Kiểm tra file yt-dlp.exe có tồn tại không
-                if (!File.Exists(_ytDlpPath))
+                if (!File.Exists(ToolsManager.YtDlpPath))
                 {
                     // Thử tìm trong PATH
                     var inPath = await CheckYtDlpInPathAsync();
                     if (inPath)
                     {
-                        _ytDlpPath = "yt-dlp"; // Dùng từ PATH
+                        // Dùng từ PATH - ToolsManager sẽ handle
                         _ytDlpAvailable = true;
                         return true;
                     }
@@ -113,7 +103,7 @@ namespace KennDev.VideoTools.Services
                 // Kiểm tra version
                 var psi = new ProcessStartInfo
                 {
-                    FileName = _ytDlpPath,
+                    FileName = ToolsManager.YtDlpPath,
                     Arguments = "--version",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -191,14 +181,14 @@ namespace KennDev.VideoTools.Services
                 downloadClient.Timeout = TimeSpan.FromMinutes(5);
                 downloadClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0");
 
-                var response = await downloadClient.GetAsync(YT_DLP_DOWNLOAD_URL, HttpCompletionOption.ResponseHeadersRead);
+                var response = await downloadClient.GetAsync("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe", HttpCompletionOption.ResponseHeadersRead);
                 response.EnsureSuccessStatusCode();
 
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
                 // Size log removed - không hiện chi tiết kỹ thuật
 
                 // Tạo thư mục nếu chưa có
-                var dir = Path.GetDirectoryName(_ytDlpPath);
+                var dir = Path.GetDirectoryName(ToolsManager.YtDlpPath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
@@ -206,7 +196,7 @@ namespace KennDev.VideoTools.Services
 
                 // Tải và ghi file
                 using var contentStream = await response.Content.ReadAsStreamAsync();
-                using var fileStream = new FileStream(_ytDlpPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
+                using var fileStream = new FileStream(ToolsManager.YtDlpPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
                 
                 var buffer = new byte[8192];
                 long totalRead = 0;
@@ -570,7 +560,7 @@ namespace KennDev.VideoTools.Services
 
                 var psi = new ProcessStartInfo
                 {
-                    FileName = _ytDlpPath,
+                    FileName = ToolsManager.YtDlpPath,
                     Arguments = args,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -701,7 +691,7 @@ namespace KennDev.VideoTools.Services
 
                 var psi = new ProcessStartInfo
                 {
-                    FileName = _ytDlpPath,
+                    FileName = ToolsManager.YtDlpPath,
                     Arguments = args,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -871,7 +861,7 @@ namespace KennDev.VideoTools.Services
 
                     var psi = new ProcessStartInfo
                     {
-                        FileName = _ytDlpPath,
+                        FileName = ToolsManager.YtDlpPath,
                         Arguments = args,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
@@ -960,7 +950,7 @@ namespace KennDev.VideoTools.Services
 
                 var psi2 = new ProcessStartInfo
                 {
-                    FileName = _ytDlpPath,
+                    FileName = ToolsManager.YtDlpPath,
                     Arguments = args2,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -1062,7 +1052,7 @@ namespace KennDev.VideoTools.Services
 
                 var psi = new ProcessStartInfo
                 {
-                    FileName = _ytDlpPath,
+                    FileName = ToolsManager.YtDlpPath,
                     Arguments = args.ToString(),
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,

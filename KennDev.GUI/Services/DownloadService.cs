@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using KennDev.VideoTools.Util;
 
 namespace KennDev.VideoTools.Services
 {
@@ -15,9 +16,7 @@ namespace KennDev.VideoTools.Services
     /// </summary>
     public class DownloadService
     {
-        private readonly string _ytDlpPath;
         private readonly BilibiliDownloadService _bilibiliService;
-        private readonly string _ffmpegPath;
         private readonly ConcurrentQueue<DownloadTask> _downloadQueue;
         private readonly ConcurrentDictionary<string, DownloadTask> _activeTasks;
         private bool _isProcessingQueue;
@@ -30,9 +29,7 @@ namespace KennDev.VideoTools.Services
 
         public DownloadService(string basePath)
         {
-            _ytDlpPath = Path.Combine(basePath, "tools", "yt-dlp.exe");
             _bilibiliService = new BilibiliDownloadService();
-            _ffmpegPath = Path.Combine(basePath, "ffmpeg", "ffmpeg.exe");
             _downloadQueue = new ConcurrentQueue<DownloadTask>();
             _activeTasks = new ConcurrentDictionary<string, DownloadTask>();
             
@@ -232,8 +229,8 @@ namespace KennDev.VideoTools.Services
             if (task.Options.DownloadThumbnail)
                 args.Append(" --write-thumbnail");
 
-            if (!string.IsNullOrEmpty(_ffmpegPath) && File.Exists(_ffmpegPath))
-                args.Append($" --ffmpeg-location \"{Path.GetDirectoryName(_ffmpegPath)}\"");
+            if (File.Exists(ToolsManager.FFmpegPath))
+                args.Append($" --ffmpeg-location \"{Path.GetDirectoryName(ToolsManager.FFmpegPath)}\"");
 
             // Embed metadata
             args.Append(" --embed-metadata");
@@ -241,7 +238,7 @@ namespace KennDev.VideoTools.Services
             // URL
             args.Append($" \"{task.Url}\"");
 
-            await RunProcessAsync(_ytDlpPath, args.ToString(), task);
+            await RunProcessAsync(ToolsManager.YtDlpPath, args.ToString(), task);
         }
 
         /// <summary>
@@ -249,7 +246,7 @@ namespace KennDev.VideoTools.Services
         /// </summary>
         private async Task EnsureYtDlpExistsAsync()
         {
-            if (File.Exists(_ytDlpPath))
+            if (File.Exists(ToolsManager.YtDlpPath))
                 return;
 
             // Sử dụng lock để đảm bảo chỉ 1 thread download yt-dlp
@@ -257,19 +254,19 @@ namespace KennDev.VideoTools.Services
             try
             {
                 // Check lại sau khi có lock
-                if (File.Exists(_ytDlpPath))
+                if (File.Exists(ToolsManager.YtDlpPath))
                     return;
 
                 LogMessage?.Invoke(this, "[Setup] Đang cài đặt công cụ hỗ trợ...");
                 
-                var toolsDir = Path.GetDirectoryName(_ytDlpPath)!;
+                var toolsDir = Path.GetDirectoryName(ToolsManager.YtDlpPath)!;
                 Directory.CreateDirectory(toolsDir);
 
                 using var client = new System.Net.Http.HttpClient();
                 var downloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
                 
                 var bytes = await client.GetByteArrayAsync(downloadUrl);
-                await File.WriteAllBytesAsync(_ytDlpPath, bytes);
+                await File.WriteAllBytesAsync(ToolsManager.YtDlpPath, bytes);
                 
                 LogMessage?.Invoke(this, "[Setup] ✓ Cài đặt hoàn tất!");
             }
@@ -380,7 +377,7 @@ namespace KennDev.VideoTools.Services
 
             var startInfo = new ProcessStartInfo
             {
-                FileName = _ytDlpPath,
+                FileName = ToolsManager.YtDlpPath,
                 Arguments = $"--dump-json \"{url}\"",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

@@ -12,6 +12,7 @@ using KennDev.Core;
 using KennDev.Core.Entity;
 using KennDev.Core.Util;
 using KennDev.VideoTools.Models;
+using KennDev.VideoTools.Util;
 using static KennDev.Core.Entity.Entity;
 using static KennDev.Core.Logger;
 using static KennDev.Core.Util.HTTPUtil;
@@ -595,6 +596,11 @@ namespace KennDev.VideoTools.Services
 
         private string FindFFmpeg()
         {
+            // Ưu tiên dùng từ ToolsManager
+            if (File.Exists(ToolsManager.FFmpegPath))
+                return ToolsManager.FFmpegPath;
+
+            // Fallback: tìm trong các đường dẫn khác
             string[] possiblePaths =
             {
                 "ffmpeg.exe",
