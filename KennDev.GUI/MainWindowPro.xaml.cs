@@ -54,6 +54,30 @@ namespace KennDev.VideoTools
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
         public ObservableCollection<HuntedVideo> HuntedVideos { get; } = new();
 
+        // Helper properties để truy cập controls từ UserControl tabs
+        private TextBox BiliUrlBox => BilibiliTabControl.BiliUrlBoxControl;
+        private Border BiliVideoInfoPanel => BilibiliTabControl.BiliVideoInfoPanelControl;
+        private TextBlock BiliVideoTitle => BilibiliTabControl.BiliVideoTitleControl;
+        private TextBlock BiliVideoAuthor => BilibiliTabControl.BiliVideoAuthorControl;
+        private TextBlock BiliVideoDate => BilibiliTabControl.BiliVideoDateControl;
+        private TextBlock BiliVideoDuration => BilibiliTabControl.BiliVideoDurationControl;
+        private TextBlock BiliVideoPages => BilibiliTabControl.BiliVideoPagesControl;
+        private TextBox BiliSavePathBox => BilibiliTabControl.BiliSavePathBoxControl;
+        private TextBox BiliCustomNameBox => BilibiliTabControl.BiliCustomNameBoxControl;
+        private ComboBox BiliQualityCombo => BilibiliTabControl.BiliQualityComboControl;
+        private RadioButton BiliModeAll => BilibiliTabControl.BiliModeAllControl;
+        private RadioButton BiliModeVideo => BilibiliTabControl.BiliModeVideoControl;
+        private RadioButton BiliModeAudio => BilibiliTabControl.BiliModeAudioControl;
+        private RadioButton BiliModeSub => BilibiliTabControl.BiliModeSubControl;
+        private TextBox BiliSelectPageBox => BilibiliTabControl.BiliSelectPageBoxControl;
+        private CheckBox BiliSkipSubCheck => BilibiliTabControl.BiliSkipSubCheckControl;
+        private CheckBox BiliIntlApiCheck => BilibiliTabControl.BiliIntlApiCheckControl;
+        private TextBox BiliCookieBox => BilibiliTabControl.BiliCookieBoxControl;
+        private Border BiliProgressPanel => BilibiliTabControl.BiliProgressPanelControl;
+        private ProgressBar BiliProgressBar => BilibiliTabControl.BiliProgressBarControl;
+        private TextBlock BiliProgressText => BilibiliTabControl.BiliProgressTextControl;
+        private Button BiliCancelButton => BilibiliTabControl.BiliCancelButtonControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -2278,13 +2302,13 @@ namespace KennDev.VideoTools
 
         #region 📺 Bilibili Tab Events
 
-        private void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
+        public void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
         {
             if (BiliUrlBox.Text == "https://www.bilibili.com/video/BV...")
                 BiliUrlBox.Text = "";
         }
 
-        private async void BiliParse_Click(object sender, RoutedEventArgs e)
+        public async void BiliParse_Click(object sender, RoutedEventArgs e)
         {
             string input = BiliUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
@@ -2376,7 +2400,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BiliBrowse_Click(object sender, RoutedEventArgs e)
+        public void BiliBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog
             {
@@ -2393,7 +2417,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void BiliDownload_Click(object sender, RoutedEventArgs e)
+        public async void BiliDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = BiliUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
@@ -2562,7 +2586,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BiliCancel_Click(object sender, RoutedEventArgs e)
+        public void BiliCancel_Click(object sender, RoutedEventArgs e)
         {
             if (_bilibiliCancellationTokenSource != null && !_bilibiliCancellationTokenSource.IsCancellationRequested)
             {
