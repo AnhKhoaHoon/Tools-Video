@@ -170,6 +170,26 @@ namespace KennDev.VideoTools
         private ScrollViewer ReviewLogScroller => ReviewTabControl.ReviewLogScrollerControl;
         private TextBlock ReviewLogText => ReviewTabControl.ReviewLogTextControl;
 
+        // ═══ Trend Analysis Tab Controls ═══
+        private ComboBox TrendPlatformCombo => TrendAnalysisTabControl.TrendPlatformComboControl;
+        private ComboBox TrendCountryCombo => TrendAnalysisTabControl.TrendCountryComboControl;
+        private ListBox TrendingVideosList => TrendAnalysisTabControl.TrendingVideosListControl;
+        private TextBox NicheInput => TrendAnalysisTabControl.NicheInputControl;
+        private StackPanel SuggestionPanel => TrendAnalysisTabControl.SuggestionPanelControl;
+        private TextBlock TrendingTopicsText => TrendAnalysisTabControl.TrendingTopicsTextControl;
+        private TextBlock ContentIdeasText => TrendAnalysisTabControl.ContentIdeasTextControl;
+        private TextBlock TitlePatternsText => TrendAnalysisTabControl.TitlePatternsTextControl;
+        private TextBlock SeoTipsText => TrendAnalysisTabControl.SeoTipsTextControl;
+        private TextBlock PlatformTipsText => TrendAnalysisTabControl.PlatformTipsTextControl;
+        private TextBox ChannelUrlInput => TrendAnalysisTabControl.ChannelUrlInputControl;
+        private StackPanel ChannelAnalysisPanel => TrendAnalysisTabControl.ChannelAnalysisPanelControl;
+        private TextBlock AvgViewsText => TrendAnalysisTabControl.AvgViewsTextControl;
+        private TextBlock MaxViewsText => TrendAnalysisTabControl.MaxViewsTextControl;
+        private TextBlock OptimalLengthText => TrendAnalysisTabControl.OptimalLengthTextControl;
+        private TextBlock TotalVideosText => TrendAnalysisTabControl.TotalVideosTextControl;
+        private ListBox TopVideosList => TrendAnalysisTabControl.TopVideosListControl;
+        private TextBlock ChannelPatternsText => TrendAnalysisTabControl.ChannelPatternsTextControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -2187,7 +2207,7 @@ namespace KennDev.VideoTools
         private List<TrendingVideo> _currentTrendingVideos = new();
         private ChannelAnalysis? _currentChannelAnalysis;
 
-        private void TrendPlatformCombo_Changed(object sender, SelectionChangedEventArgs e)
+        public void TrendPlatformCombo_Changed(object sender, SelectionChangedEventArgs e)
         {
             // Kiểm tra null khi khởi tạo
             if (TrendingVideosList == null) return;
@@ -2197,7 +2217,7 @@ namespace KennDev.VideoTools
             TrendingVideosList.ItemsSource = null;
         }
 
-        private async void GetTrending_Click(object sender, RoutedEventArgs e)
+        public async void GetTrending_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -2263,7 +2283,7 @@ namespace KennDev.VideoTools
             Dispatcher.Invoke(() => StatusText.Text = msg);
         }
 
-        private void TrendingVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void TrendingVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (TrendingVideosList.SelectedItem is TrendingVideoDisplay video)
             {
@@ -2273,7 +2293,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AnalyzeTrends_Click(object sender, RoutedEventArgs e)
+        public async void AnalyzeTrends_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -2320,7 +2340,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AnalyzeChannel_Click(object sender, RoutedEventArgs e)
+        public async void AnalyzeChannel_Click(object sender, RoutedEventArgs e)
         {
             try
             {

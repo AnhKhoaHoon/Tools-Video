@@ -1,0 +1,281 @@
+<UserControl x:Class="KennDev.GUI.Views.Tabs.TrendAnalysisTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="0,15,0,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="350"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="350"/>
+        </Grid.ColumnDefinitions>
+        
+        <!-- Panel bên trái: Trending Videos -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                
+                <!-- Header -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                    <TextBlock Text="🔥" FontSize="24"/>
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="Video Trending" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock Text="Xem xu hướng theo quốc gia" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
+                
+                <!-- Filters -->
+                <StackPanel Grid.Row="1">
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <StackPanel Grid.Column="0" Margin="0,0,5,0">
+                            <TextBlock Text="Nền tảng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="TrendPlatformCombo" Style="{StaticResource ModernComboBox}" SelectionChanged="TrendPlatformCombo_Changed">
+                                <ComboBoxItem Content="YouTube" IsSelected="True"/>
+                                <ComboBoxItem Content="TikTok"/>
+                            </ComboBox>
+                        </StackPanel>
+                        
+                        <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                            <TextBlock Text="Quốc gia" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="TrendCountryCombo" Style="{StaticResource ModernComboBox}">
+                                <ComboBoxItem Content="🇺🇸 Mỹ" Tag="US" IsSelected="True"/>
+                                <ComboBoxItem Content="🇯🇵 Nhật Bản" Tag="JP"/>
+                                <ComboBoxItem Content="🇰🇷 Hàn Quốc" Tag="KR"/>
+                                <ComboBoxItem Content="🇻🇳 Việt Nam" Tag="VN"/>
+                                <ComboBoxItem Content="🇹🇼 Đài Loan" Tag="TW"/>
+                                <ComboBoxItem Content="🇹🇭 Thái Lan" Tag="TH"/>
+                                <ComboBoxItem Content="🇮🇩 Indonesia" Tag="ID"/>
+                                <ComboBoxItem Content="🇬🇧 Anh" Tag="GB"/>
+                                <ComboBoxItem Content="🇩🇪 Đức" Tag="DE"/>
+                                <ComboBoxItem Content="🇧🇷 Brazil" Tag="BR"/>
+                                <ComboBoxItem Content="🇮🇳 Ấn Độ" Tag="IN"/>
+                                <ComboBoxItem Content="🇨🇳 Trung Quốc" Tag="CN"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                    
+                    <Button Content="🔍 LẤY TRENDING" Style="{StaticResource PrimaryButton}" Click="GetTrending_Click"/>
+                </StackPanel>
+                
+                <!-- Trending List -->
+                <ListBox x:Name="TrendingVideosList" Grid.Row="2" Margin="0,15,0,0" 
+                        Background="Transparent" BorderThickness="0"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        SelectionChanged="TrendingVideosList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#12121A" CornerRadius="8" Padding="10" Margin="0,0,0,8" Cursor="Hand">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="30"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <TextBlock Grid.Column="0" Text="{Binding Rank}" FontSize="16" FontWeight="Bold" 
+                                              Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center"/>
+                                    
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Title}" Foreground="White" FontSize="12" 
+                                                  TextTrimming="CharacterEllipsis" FontWeight="Medium"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Channel}" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                            <TextBlock Text=" • " Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                            <TextBlock Text="{Binding ViewCountFormatted}" Foreground="{StaticResource SecondaryBrush}" FontSize="10"/>
+                                            <TextBlock Text=" views" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+        
+        <!-- Panel giữa: Phân tích & Đề xuất -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="5,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                
+                <!-- Header -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                    <TextBlock Text="💡" FontSize="24"/>
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="Đề xuất Nội dung" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock Text="AI phân tích và gợi ý content" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
+                
+                <!-- Niche Input -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="Niche/Chủ đề của bạn (tuỳ chọn)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NicheInput" Grid.Column="0" Style="{StaticResource ModernTextBox}" 
+                                ToolTip="VD: Gaming, Review phim, Nấu ăn, Tech..."/>
+                        <Button Grid.Column="1" Content="🤖 PHÂN TÍCH" Style="{StaticResource PrimaryButton}" 
+                               Margin="10,0,0,0" Click="AnalyzeTrends_Click"/>
+                    </Grid>
+                </StackPanel>
+                
+                <!-- Results -->
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="SuggestionPanel">
+                        <!-- Trending Topics -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="🔥 Chủ đề đang Hot" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="TrendingTopicsText" Text="Nhấn 'Lấy Trending' để xem chủ đề hot..." 
+                                          Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- Content Ideas -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="💡 Ý tưởng Nội dung" Foreground="{StaticResource SecondaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="ContentIdeasText" Text="Chờ phân tích xu hướng..." 
+                                          Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- Title Patterns -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="📝 Công thức Title hiệu quả" Foreground="{StaticResource AccentOrangeBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="TitlePatternsText" Text="• Sử dụng số: 'Top 10...', '5 cách...'&#x0a;• Đặt câu hỏi: 'Làm sao...?'&#x0a;• Tạo tò mò: 'Bạn sẽ không tin...'" 
+                                          Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- SEO Tips -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="🎯 Tips tối ưu SEO" Foreground="{StaticResource AccentPurpleBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="SeoTipsText" Text="• Keyword chính ở đầu title&#x0a;• Description 200+ từ&#x0a;• 10-15 tags liên quan&#x0a;• Thumbnail bắt mắt" 
+                                          Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- Platform Tips -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="📱 Tips theo Platform" Foreground="{StaticResource AccentBlueBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="PlatformTipsText" Text="YouTube:&#x0a;• Video 10-15 phút tối ưu ads&#x0a;• Hook trong 30s đầu&#x0a;&#x0a;TikTok:&#x0a;• Video 15-60s hiệu quả nhất&#x0a;• Hook trong 3s đầu" 
+                                          Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        
+        <!-- Panel bên phải: Phân tích Kênh -->
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="10,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                
+                <!-- Header -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
+                    <TextBlock Text="📈" FontSize="24"/>
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="Phân tích Kênh" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                        <TextBlock Text="Phân tích bất kỳ kênh nào" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
+                
+                <!-- Channel Input -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="URL Kênh YouTube/TikTok" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                    <TextBox x:Name="ChannelUrlInput" Style="{StaticResource ModernTextBox}" 
+                            ToolTip="VD: https://youtube.com/@MrBeast"/>
+                    <Button Content="📊 PHÂN TÍCH KÊNH" Style="{StaticResource PrimaryButton}" 
+                           Margin="0,10,0,0" Click="AnalyzeChannel_Click"/>
+                </StackPanel>
+                
+                <!-- Analysis Results -->
+                <ScrollViewer Grid.Row="2" Margin="0,15,0,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="ChannelAnalysisPanel">
+                        <!-- Stats -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                
+                                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,0,10">
+                                    <TextBlock Text="Trung bình views" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                    <TextBlock x:Name="AvgViewsText" Text="--" Foreground="{StaticResource SecondaryBrush}" FontSize="18" FontWeight="Bold"/>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,0,0,10">
+                                    <TextBlock Text="Views cao nhất" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                    <TextBlock x:Name="MaxViewsText" Text="--" Foreground="{StaticResource PrimaryBrush}" FontSize="18" FontWeight="Bold"/>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="0" Grid.Row="1">
+                                    <TextBlock Text="Độ dài tối ưu" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                    <TextBlock x:Name="OptimalLengthText" Text="--" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="1" Grid.Row="1">
+                                    <TextBlock Text="Số video phân tích" Foreground="{StaticResource TextSecondary}" FontSize="10"/>
+                                    <TextBlock x:Name="TotalVideosText" Text="--" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        
+                        <!-- Top Videos -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="🏆 Video hiệu suất cao nhất" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <ListBox x:Name="TopVideosList" Background="Transparent" BorderThickness="0" Margin="0,8,0,0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,5">
+                                                <TextBlock Text="{Binding Title}" Foreground="White" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding ViewCountFormatted}" Foreground="{StaticResource SecondaryBrush}" FontSize="10"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                        
+                        <!-- Patterns -->
+                        <Border Background="#12121A" CornerRadius="8" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="🔑 Pattern phát hiện" Foreground="{StaticResource AccentOrangeBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock x:Name="ChannelPatternsText" Text="Nhập URL kênh để phân tích..." 
+                                          Foreground="White" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
