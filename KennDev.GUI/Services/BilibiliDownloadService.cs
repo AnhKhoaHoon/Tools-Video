@@ -27,6 +27,7 @@ namespace KennDev.VideoTools.Services
     {
         public event EventHandler<string>? LogMessage;
         public event EventHandler<double>? ProgressChanged;
+        public event EventHandler<int>? EpisodeStarted; // Thông báo khi bắt đầu tải tập mới
 
         public BilibiliDownloadService()
         {
@@ -133,6 +134,25 @@ namespace KennDev.VideoTools.Services
         }
 
         /// <summary>
+        /// Lấy số lượng tập của video từ URL (dùng để đếm tổng số video)
+        /// </summary>
+        public async Task<int> GetPageCountAsync(string url)
+        {
+            try
+            {
+                string id = await GetAvIdAsync(url);
+                var fetcher = FetcherFactory.CreateFetcher(id, false);
+                var vInfo = await fetcher.FetchAsync(id);
+                return vInfo.PagesInfo.Count;
+            }
+            catch (Exception ex)
+            {
+                LogMessage?.Invoke(this, $"[Lỗi] Không lấy được số tập từ {url}: {ex.Message}");
+                return 1; // Default về 1 nếu lỗi
+            }
+        }
+
+        /// <summary>
         /// Tải video xuống
         /// </summary>
         public async Task DownloadAsync(string url, string savePath, BilibiliDownloadOptions options, CancellationToken cancellationToken = default)
@@ -205,6 +225,10 @@ namespace KennDev.VideoTools.Services
                     }
 
                     var page = pagesToDownload[i];
+                    
+                    // Thông báo bắt đầu tập mới (để MainWindow cập nhật counter)
+                    EpisodeStarted?.Invoke(this, i + 1);
+                    
                     LogMessage?.Invoke(this, $"[{i + 1}/{totalPages}] Đang tải: {page.title}");
 
                     try

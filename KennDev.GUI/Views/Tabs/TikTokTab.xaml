@@ -1,0 +1,161 @@
+<UserControl x:Class="KennDev.GUI.Views.Tabs.TikTokTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d" 
+             d:DesignHeight="800" d:DesignWidth="1000">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,15,30,30">
+            <!-- URL Input -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="📎 Nhập URL TikTok (video hoặc profile)" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                    <Grid Margin="0,15,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="140"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TikTokUrlBox" Style="{StaticResource ModernTextBox}" 
+                                Text="https://www.tiktok.com/@username" 
+                                GotFocus="TikTokUrl_GotFocus"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                VerticalScrollBarVisibility="Auto"
+                                MinHeight="60"
+                                MaxHeight="200"/>
+                        <Button Grid.Column="1" Content="🔍 Phân tích" Style="{StaticResource PrimaryButton}"
+                                Margin="10,0,0,0" Click="TikTokParse_Click" VerticalAlignment="Top"/>
+                    </Grid>
+                    <TextBlock Text="Hỗ trợ: Video đơn | Profile (@username) | Playlist" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Video Info -->
+            <Border Style="{StaticResource Card}" Margin="0,15,0,0" x:Name="TikTokVideoInfoPanel" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="📹 Thông tin" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="TikTokVideoTitle" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock x:Name="TikTokVideoAuthor" Foreground="{StaticResource TextSecondary}" Margin="0,0,15,0"/>
+                        <TextBlock x:Name="TikTokVideoCount" Foreground="{StaticResource TextSecondary}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Download Options -->
+            <Border Style="{StaticResource Card}" Margin="0,15,0,0">
+                <StackPanel>
+                    <TextBlock Text="⚙️ Tùy chọn tải xuống" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,15"/>
+                    
+                    <StackPanel>
+                        <TextBlock Text="Thư mục lưu" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                        <Grid>
+                            <TextBox x:Name="TikTokSavePathBox" Style="{StaticResource ModernTextBox}" IsReadOnly="True"/>
+                            <Button Content="📁" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                   Style="{StaticResource SecondaryButton}" Padding="8,5" Click="TikTokBrowse_Click"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Advanced Options -->
+                    <Expander Header="⚙️ Nâng cao" Margin="0,15,0,0" Foreground="{StaticResource TextPrimary}">
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="Chất lượng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="TikTokQualityCombo" Style="{StaticResource ModernComboBox}" Margin="0,0,0,15">
+                                <ComboBoxItem Content="🎬 Tốt nhất" IsSelected="True"/>
+                                <ComboBoxItem Content="📺 1080p"/>
+                                <ComboBoxItem Content="📱 720p"/>
+                                <ComboBoxItem Content="💾 480p"/>
+                                <ComboBoxItem Content="🎵 Chỉ Audio"/>
+                            </ComboBox>
+
+                            <TextBlock Text="Giới hạn video (cho profile)" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,0,0,4"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="80"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Grid.Column="0" x:Name="TikTokLimitCheck" Content="Giới hạn:" Style="{StaticResource ModernCheckBox}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" x:Name="TikTokLimitBox" Style="{StaticResource ModernTextBox}" Text="50" IsEnabled="{Binding IsChecked, ElementName=TikTokLimitCheck}"/>
+                                <TextBlock Grid.Column="2" Text="video" Foreground="{StaticResource TextSecondary}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <TextBlock Text="Số luồng tải song song" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
+                            <TextBox x:Name="TikTokConcurrentBox" Style="{StaticResource ModernTextBox}" Text="3" Width="60" HorizontalAlignment="Left" ToolTip="Số video tải cùng lúc (1-10)"/>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
+            <!-- Download Button -->
+            <Button Content="⬇️ TẢI NGAY" Style="{StaticResource PrimaryButton}" FontSize="16" Height="50" Margin="0,15,0,0" Click="TikTokDownload_Click"/>
+
+            <!-- Progress -->
+            <Border Style="{StaticResource Card}" Margin="0,15,0,0" x:Name="TikTokProgressPanel" Visibility="Collapsed">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="⏬ Đang tải xuống..." FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,10" HorizontalAlignment="Left"/>
+                        <Button x:Name="TikTokCancelButton" Content="✖ Hủy" Click="TikTokCancel_Click" 
+                                Background="#FFE74C3C" Foreground="White" 
+                                FontSize="12" FontWeight="Bold" 
+                                Padding="12,4" BorderThickness="0" 
+                                Cursor="Hand" HorizontalAlignment="Right">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" 
+                                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                                        CornerRadius="4"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#FFC0392B"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter Property="Background" Value="#FF922B21"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+                    <ProgressBar x:Name="TikTokProgressBar" Height="8" Minimum="0" Maximum="100" Value="0">
+                        <ProgressBar.Background>
+                            <SolidColorBrush Color="#2D2D44"/>
+                        </ProgressBar.Background>
+                        <ProgressBar.Foreground>
+                            <SolidColorBrush Color="#00F2EA"/>
+                        </ProgressBar.Foreground>
+                    </ProgressBar>
+                    <TextBlock x:Name="TikTokProgressText" Text="0%" Foreground="{StaticResource TextSecondary}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Log -->
+            <Border Style="{StaticResource Card}" Margin="0,15,0,0">
+                <StackPanel>
+                    <TextBlock Text="📋 Nhật ký" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,10"/>
+                    <ScrollViewer Height="200" VerticalScrollBarVisibility="Auto">
+                        <TextBox x:Name="TikTokLogBox" 
+                                Background="#0D0D15" 
+                                Foreground="#00F2EA" 
+                                BorderThickness="0" 
+                                IsReadOnly="True" 
+                                TextWrapping="Wrap"
+                                FontFamily="Consolas"
+                                FontSize="11"/>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

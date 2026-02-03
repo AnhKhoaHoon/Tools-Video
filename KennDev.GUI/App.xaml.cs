@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using System.Windows;
+using KennDev.VideoTools.Core;
 using KennDev.VideoTools.Util;
 
 namespace KennDev.VideoTools
@@ -10,8 +11,18 @@ namespace KennDev.VideoTools
         {
             base.OnStartup(e);
 
+            // Khởi tạo MVVM infrastructure (DI Container, Services, ViewModels)
+            Bootstrapper.Initialize();
+
             // Auto-check và install tools khi khởi động
             await EnsureToolsInstalledAsync();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            // Cleanup resources
+            Bootstrapper.Shutdown();
+            base.OnExit(e);
         }
 
         private async Task EnsureToolsInstalledAsync()

@@ -11,8 +11,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
 using System.Windows.Threading;
+using KennDev.VideoTools.Core.DI;
 using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
+using KennDev.VideoTools.ViewModels;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
@@ -21,6 +23,9 @@ namespace KennDev.VideoTools
 {
     public partial class MainWindowPro : Window
     {
+        // MVVM: MainViewModel - được bind vào DataContext
+        public MainViewModel ViewModel { get; }
+
         private readonly string _basePath;
         private readonly DownloadService _downloadService;
         private readonly BilibiliDownloadService _bilibiliService;
@@ -49,9 +54,180 @@ namespace KennDev.VideoTools
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
         public ObservableCollection<HuntedVideo> HuntedVideos { get; } = new();
 
+        // ═══ Hunter Tab Controls ═══
+        private TextBox HunterKeywordBox => HunterTabControl.HunterKeywordBoxControl;
+        private RadioButton HuntBilibiliCheck => HunterTabControl.HuntBilibiliCheckControl;
+        private RadioButton HuntDouyinCheck => HunterTabControl.HuntDouyinCheckControl;
+        private RadioButton HuntTikTokCheck => HunterTabControl.HuntTikTokCheckControl;
+        private RadioButton HuntYouTubeCheck => HunterTabControl.HuntYouTubeCheckControl;
+        private ComboBox MinViewsCombo => HunterTabControl.MinViewsComboControl;
+        private ComboBox MaxResultsCombo => HunterTabControl.MaxResultsComboControl;
+        private ItemsControl TrendingKeywordsList => HunterTabControl.TrendingKeywordsListControl;
+        private TextBlock HuntResultCount => HunterTabControl.HuntResultCountControl;
+        private CheckBox SelectAllHuntedCheck => HunterTabControl.SelectAllHuntedCheckControl;
+        private TextBlock SelectedHuntedCount => HunterTabControl.SelectedHuntedCountControl;
+        private ListBox HuntedVideosList => HunterTabControl.HuntedVideosListControl;
+        private TextBlock PreviewVideoTitle => HunterTabControl.PreviewVideoTitleControl;
+        private MediaElement VideoPreviewPlayer => HunterTabControl.VideoPreviewPlayerControl;
+        private Microsoft.Web.WebView2.Wpf.WebView2 VideoPreviewBrowser => HunterTabControl.VideoPreviewBrowserControl;
+        private Border VideoPlaceholder => HunterTabControl.VideoPlaceholderControl;
+        private Border VideoLoadingIndicator => HunterTabControl.VideoLoadingIndicatorControl;
+        private TextBlock VideoCurrentTime => HunterTabControl.VideoCurrentTimeControl;
+        private Slider VideoProgressSlider => HunterTabControl.VideoProgressSliderControl;
+        private TextBlock VideoTotalTime => HunterTabControl.VideoTotalTimeControl;
+        private Button MuteButton => HunterTabControl.MuteButtonControl;
+        private Slider VolumeSlider => HunterTabControl.VolumeSliderControl;
+        private Button PlayPauseButton => HunterTabControl.PlayPauseButtonControl;
+        private ComboBox PlaybackSpeedCombo => HunterTabControl.PlaybackSpeedComboControl;
+        private TextBlock PreviewAuthor => HunterTabControl.PreviewAuthorControl;
+        private TextBlock PreviewPlatform => HunterTabControl.PreviewPlatformControl;
+        private TextBlock PreviewViews => HunterTabControl.PreviewViewsControl;
+        private TextBlock PreviewDescription => HunterTabControl.PreviewDescriptionControl;
+        private TextBlock HunterStatusText => HunterTabControl.HunterStatusTextControl;
+
+        // Helper properties để truy cập controls từ UserControl tabs
+        private TextBox BiliUrlBox => BilibiliTabControl.BiliUrlBoxControl;
+        private Border BiliVideoInfoPanel => BilibiliTabControl.BiliVideoInfoPanelControl;
+        private TextBlock BiliVideoTitle => BilibiliTabControl.BiliVideoTitleControl;
+        private TextBlock BiliVideoAuthor => BilibiliTabControl.BiliVideoAuthorControl;
+        private TextBlock BiliVideoDate => BilibiliTabControl.BiliVideoDateControl;
+        private TextBlock BiliVideoDuration => BilibiliTabControl.BiliVideoDurationControl;
+        private TextBlock BiliVideoPages => BilibiliTabControl.BiliVideoPagesControl;
+        private TextBox BiliSavePathBox => BilibiliTabControl.BiliSavePathBoxControl;
+        private TextBox BiliCustomNameBox => BilibiliTabControl.BiliCustomNameBoxControl;
+        private ComboBox BiliQualityCombo => BilibiliTabControl.BiliQualityComboControl;
+        private RadioButton BiliModeAll => BilibiliTabControl.BiliModeAllControl;
+        private RadioButton BiliModeVideo => BilibiliTabControl.BiliModeVideoControl;
+        private RadioButton BiliModeAudio => BilibiliTabControl.BiliModeAudioControl;
+        private RadioButton BiliModeSub => BilibiliTabControl.BiliModeSubControl;
+        private TextBox BiliSelectPageBox => BilibiliTabControl.BiliSelectPageBoxControl;
+        private CheckBox BiliSkipSubCheck => BilibiliTabControl.BiliSkipSubCheckControl;
+        private CheckBox BiliIntlApiCheck => BilibiliTabControl.BiliIntlApiCheckControl;
+        private TextBox BiliCookieBox => BilibiliTabControl.BiliCookieBoxControl;
+        private Border BiliProgressPanel => BilibiliTabControl.BiliProgressPanelControl;
+        private ProgressBar BiliProgressBar => BilibiliTabControl.BiliProgressBarControl;
+        private TextBlock BiliProgressText => BilibiliTabControl.BiliProgressTextControl;
+        private Button BiliCancelButton => BilibiliTabControl.BiliCancelButtonControl;
+
+        // YouTube Tab Controls
+        private TextBox YouTubeUrlBox => YouTubeTabControl.YouTubeUrlBoxControl;
+        private Border YouTubeVideoInfoPanel => YouTubeTabControl.YouTubeVideoInfoPanelControl;
+        private TextBlock YouTubeVideoTitle => YouTubeTabControl.YouTubeVideoTitleControl;
+        private TextBlock YouTubeVideoAuthor => YouTubeTabControl.YouTubeVideoAuthorControl;
+        private TextBlock YouTubeVideoInfo => YouTubeTabControl.YouTubeVideoInfoControl;
+        private ComboBox YouTubeQualityCombo => YouTubeTabControl.YouTubeQualityComboControl;
+        private TextBox YouTubeConcurrentBox => YouTubeTabControl.YouTubeConcurrentBoxControl;
+        private TextBox YouTubeLimitBox => YouTubeTabControl.YouTubeLimitBoxControl;
+        private CheckBox YouTubeSubtitlesCheck => YouTubeTabControl.YouTubeSubtitlesCheckControl;
+        private CheckBox YouTubeThumbnailCheck => YouTubeTabControl.YouTubeThumbnailCheckControl;
+        private CheckBox YouTubeMetadataCheck => YouTubeTabControl.YouTubeMetadataCheckControl;
+        private TextBox YouTubeSavePathBox => YouTubeTabControl.YouTubeSavePathBoxControl;
+        private Border YouTubeProgressPanel => YouTubeTabControl.YouTubeProgressPanelControl;
+        private TextBlock YouTubeProgressText => YouTubeTabControl.YouTubeProgressTextControl;
+        private Button YouTubeCancelButton => YouTubeTabControl.YouTubeCancelButtonControl;
+        private ProgressBar YouTubeProgressBar => YouTubeTabControl.YouTubeProgressBarControl;
+        private TextBox YouTubeLogBox => YouTubeTabControl.YouTubeLogBoxControl;
+
+        // TikTok Tab Controls
+        private TextBox TikTokUrlBox => TikTokTabControl.TikTokUrlBoxControl;
+        private Border TikTokVideoInfoPanel => TikTokTabControl.TikTokVideoInfoPanelControl;
+        private TextBlock TikTokVideoTitle => TikTokTabControl.TikTokVideoTitleControl;
+        private TextBlock TikTokVideoAuthor => TikTokTabControl.TikTokVideoAuthorControl;
+        private TextBlock TikTokVideoCount => TikTokTabControl.TikTokVideoCountControl;
+        private TextBox TikTokSavePathBox => TikTokTabControl.TikTokSavePathBoxControl;
+        private ComboBox TikTokQualityCombo => TikTokTabControl.TikTokQualityComboControl;
+        private CheckBox TikTokLimitCheck => TikTokTabControl.TikTokLimitCheckControl;
+        private TextBox TikTokLimitBox => TikTokTabControl.TikTokLimitBoxControl;
+        private TextBox TikTokConcurrentBox => TikTokTabControl.TikTokConcurrentBoxControl;
+        private Border TikTokProgressPanel => TikTokTabControl.TikTokProgressPanelControl;
+        private Button TikTokCancelButton => TikTokTabControl.TikTokCancelButtonControl;
+        private ProgressBar TikTokProgressBar => TikTokTabControl.TikTokProgressBarControl;
+        private TextBlock TikTokProgressText => TikTokTabControl.TikTokProgressTextControl;
+        private TextBox TikTokLogBox => TikTokTabControl.TikTokLogBoxControl;
+
+        // AITools Tab Controls
+        private TextBox TTSInputText => AIToolsTabControl.TTSInputTextControl;
+        private ComboBox TTSVoiceCombo => AIToolsTabControl.TTSVoiceComboControl;
+        private TextBox STTInputPath => AIToolsTabControl.STTInputPathControl;
+        private ComboBox WhisperModelCombo => AIToolsTabControl.WhisperModelComboControl;
+        private CheckBox ExportSrtCheck => AIToolsTabControl.ExportSrtCheckControl;
+        private TextBox STTResultText => AIToolsTabControl.STTResultTextControl;
+        private TextBox SceneInputPath => AIToolsTabControl.SceneInputPathControl;
+        private ListBox SceneResultList => AIToolsTabControl.SceneResultListControl;
+
+        // Download Tab Controls
+        private TextBox UrlTextBox => DownloadTabControl.UrlTextBoxControl;
+        private Border PlatformBadge => DownloadTabControl.PlatformBadgeControl;
+        private TextBlock PlatformIcon => DownloadTabControl.PlatformIconControl;
+        private TextBlock PlatformName => DownloadTabControl.PlatformNameControl;
+        private ComboBox PlatformCombo => DownloadTabControl.PlatformComboControl;
+        private ComboBox QualityCombo => DownloadTabControl.QualityComboControl;
+        private TextBox OutputPathTextBox => DownloadTabControl.OutputPathTextBoxControl;
+        private TextBox ConcurrentDownloadsBox => DownloadTabControl.ConcurrentDownloadsBoxControl;
+        private TextBlock QueueCountText => DownloadTabControl.QueueCountTextControl;
+        private ListBox DownloadQueueList => DownloadTabControl.DownloadQueueListControl;
+
+        // Editor Tab Controls
+        private MediaElement VideoPlayer => EditorTabControl.VideoPlayerControl;
+        private StackPanel EditorVideoPlaceholder => EditorTabControl.EditorVideoPlaceholderControl;
+        private Border VideoInfoOverlay => EditorTabControl.VideoInfoOverlayControl;
+        private TextBlock VideoInfoText => EditorTabControl.VideoInfoTextControl;
+        private Button PlayPauseBtn => EditorTabControl.PlayPauseBtnControl;
+        private TextBlock VideoTimeText => EditorTabControl.VideoTimeTextControl;
+        private Slider VideoSlider => EditorTabControl.VideoSliderControl;
+        private ComboBox ExportPresetCombo => EditorTabControl.ExportPresetComboControl;
+
+        // Review Tab Controls
+        private TextBox ReviewInputPath => ReviewTabControl.ReviewInputPathControl;
+        private ComboBox MaxHighlightsCombo => ReviewTabControl.MaxHighlightsComboControl;
+        private ComboBox HighlightDurationCombo => ReviewTabControl.HighlightDurationComboControl;
+        private CheckBox GenerateVoiceCheck => ReviewTabControl.GenerateVoiceCheckControl;
+        private StackPanel VoiceOptionsPanel => ReviewTabControl.VoiceOptionsPanelControl;
+        private ComboBox VoiceSelectCombo => ReviewTabControl.VoiceSelectComboControl;
+        private Slider VoiceSpeedSlider => ReviewTabControl.VoiceSpeedSliderControl;
+        private CheckBox AddSubtitlesCheck => ReviewTabControl.AddSubtitlesCheckControl;
+        private CheckBox AddWatermarkCheck => ReviewTabControl.AddWatermarkCheckControl;
+        private Grid WatermarkPathPanel => ReviewTabControl.WatermarkPathPanelControl;
+        private TextBox WatermarkPathBox => ReviewTabControl.WatermarkPathBoxControl;
+        private TextBlock ReviewProgressText => ReviewTabControl.ReviewProgressTextControl;
+        private ProgressBar ReviewProgressBar => ReviewTabControl.ReviewProgressBarControl;
+        private TextBlock ReviewStageText => ReviewTabControl.ReviewStageTextControl;
+        private TextBlock Step1 => ReviewTabControl.Step1Control;
+        private TextBlock Step2 => ReviewTabControl.Step2Control;
+        private TextBlock Step3 => ReviewTabControl.Step3Control;
+        private TextBlock Step4 => ReviewTabControl.Step4Control;
+        private TextBlock Step5 => ReviewTabControl.Step5Control;
+        private TextBlock Step6 => ReviewTabControl.Step6Control;
+        private ScrollViewer ReviewLogScroller => ReviewTabControl.ReviewLogScrollerControl;
+        private TextBlock ReviewLogText => ReviewTabControl.ReviewLogTextControl;
+
+        // ═══ Trend Analysis Tab Controls ═══
+        private ComboBox TrendPlatformCombo => TrendAnalysisTabControl.TrendPlatformComboControl;
+        private ComboBox TrendCountryCombo => TrendAnalysisTabControl.TrendCountryComboControl;
+        private ListBox TrendingVideosList => TrendAnalysisTabControl.TrendingVideosListControl;
+        private TextBox NicheInput => TrendAnalysisTabControl.NicheInputControl;
+        private StackPanel SuggestionPanel => TrendAnalysisTabControl.SuggestionPanelControl;
+        private TextBlock TrendingTopicsText => TrendAnalysisTabControl.TrendingTopicsTextControl;
+        private TextBlock ContentIdeasText => TrendAnalysisTabControl.ContentIdeasTextControl;
+        private TextBlock TitlePatternsText => TrendAnalysisTabControl.TitlePatternsTextControl;
+        private TextBlock SeoTipsText => TrendAnalysisTabControl.SeoTipsTextControl;
+        private TextBlock PlatformTipsText => TrendAnalysisTabControl.PlatformTipsTextControl;
+        private TextBox ChannelUrlInput => TrendAnalysisTabControl.ChannelUrlInputControl;
+        private StackPanel ChannelAnalysisPanel => TrendAnalysisTabControl.ChannelAnalysisPanelControl;
+        private TextBlock AvgViewsText => TrendAnalysisTabControl.AvgViewsTextControl;
+        private TextBlock MaxViewsText => TrendAnalysisTabControl.MaxViewsTextControl;
+        private TextBlock OptimalLengthText => TrendAnalysisTabControl.OptimalLengthTextControl;
+        private TextBlock TotalVideosText => TrendAnalysisTabControl.TotalVideosTextControl;
+        private ListBox TopVideosList => TrendAnalysisTabControl.TopVideosListControl;
+        private TextBlock ChannelPatternsText => TrendAnalysisTabControl.ChannelPatternsTextControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
+
+            // MVVM: Khởi tạo MainViewModel và set DataContext
+            ViewModel = ServiceLocator.Current.Resolve<MainViewModel>();
+            DataContext = ViewModel;
 
             // Thiết lập base path
             _basePath = AppDomain.CurrentDomain.BaseDirectory;
@@ -85,6 +261,12 @@ namespace KennDev.VideoTools
                 {
                     BiliProgressText.Text = $"{progress:F1}%";
                 }
+            });
+            _bilibiliService.EpisodeStarted += (s, episodeNum) => Dispatcher.Invoke(() =>
+            {
+                _currentVideoIndex++;
+                BiliProgressBar.Value = 0;
+                BiliProgressText.Text = $"Video {_currentVideoIndex}/{_totalVideos} - 0%";
             });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
@@ -231,7 +413,7 @@ namespace KennDev.VideoTools
             catch { }
         }
 
-        private void QuickKeyword_Click(object sender, RoutedEventArgs e)
+        public void QuickKeyword_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string keyword)
             {
@@ -239,7 +421,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void TrendingKeyword_Click(object sender, RoutedEventArgs e)
+        public void TrendingKeyword_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string keyword)
             {
@@ -247,12 +429,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void RefreshTrending_Click(object sender, RoutedEventArgs e)
+        public async void RefreshTrending_Click(object sender, RoutedEventArgs e)
         {
             await LoadTrendingKeywordsAsync();
         }
 
-        private async void StartHunt_Click(object sender, RoutedEventArgs e)
+        public async void StartHunt_Click(object sender, RoutedEventArgs e)
         {
             var keyword = HunterKeywordBox.Text?.Trim();
             if (string.IsNullOrEmpty(keyword))
@@ -328,7 +510,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectAllHunted_Click(object sender, RoutedEventArgs e)
+        public void SelectAllHunted_Click(object sender, RoutedEventArgs e)
         {
             if (SelectAllHuntedCheck.IsChecked == true)
             {
@@ -351,7 +533,7 @@ namespace KennDev.VideoTools
         private HuntedVideo? _currentPreviewVideo;
         // Note: _videoTimer and _isDraggingSlider are defined at class level
 
-        private void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateSelectedCount();
             
@@ -362,7 +544,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             // Double-click để xem video fullscreen trong browser
             if (HuntedVideosList.SelectedItem is HuntedVideo video)
@@ -681,7 +863,7 @@ namespace KennDev.VideoTools
                 </html>";
         }
 
-        private void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        public void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
             {
@@ -694,7 +876,7 @@ namespace KennDev.VideoTools
             _videoTimer.Start();
         }
 
-        private void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        public void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
         {
             PlayPauseButton.Content = "▶";
             _videoTimer?.Stop();
@@ -758,7 +940,7 @@ namespace KennDev.VideoTools
 
         // Note: VideoTimer_Tick is defined elsewhere and shared
 
-        private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
+        public async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -805,7 +987,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VideoRewind_Click(object sender, RoutedEventArgs e)
+        public async void VideoRewind_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -831,7 +1013,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VideoForward_Click(object sender, RoutedEventArgs e)
+        public async void VideoForward_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -858,12 +1040,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = true;
         }
 
-        private async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
             
@@ -892,7 +1074,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        public async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (VideoPreviewPlayer != null)
             {
@@ -920,7 +1102,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void MuteButton_Click(object sender, RoutedEventArgs e)
+        public async void MuteButton_Click(object sender, RoutedEventArgs e)
         {
             if (VolumeSlider.Value > 0)
             {
@@ -952,7 +1134,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (VideoPreviewPlayer != null && PlaybackSpeedCombo.SelectedItem is ComboBoxItem item)
             {
@@ -982,7 +1164,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
+        public void OpenInBrowser_Click(object sender, RoutedEventArgs e)
         {
             if (_currentPreviewVideo != null && !string.IsNullOrEmpty(_currentPreviewVideo.VideoUrl))
             {
@@ -1001,7 +1183,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
+        public async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
         {
             if (_currentPreviewVideo == null)
             {
@@ -1071,7 +1253,7 @@ namespace KennDev.VideoTools
                 : ts.ToString(@"m\:ss");
         }
 
-        private async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
+        public async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
         {
             var selected = HuntedVideosList.SelectedItems.Cast<HuntedVideo>().ToList();
             if (selected.Count == 0)
@@ -1148,7 +1330,7 @@ namespace KennDev.VideoTools
 
         #region Download Tab Events
 
-        private void PasteUrl_Click(object sender, RoutedEventArgs e)
+        public void PasteUrl_Click(object sender, RoutedEventArgs e)
         {
             if (Clipboard.ContainsText())
             {
@@ -1157,7 +1339,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void PlatformCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void PlatformCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // Cập nhật UI khi người dùng chọn platform
             if (PlatformCombo.SelectedIndex > 0)
@@ -1214,7 +1396,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BrowseOutput_Click(object sender, RoutedEventArgs e)
+        public void BrowseOutput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog();
             if (dialog.ShowDialog() == true)
@@ -1224,7 +1406,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void Download_Click(object sender, RoutedEventArgs e)
+        public async void Download_Click(object sender, RoutedEventArgs e)
         {
             var input = UrlTextBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -1332,7 +1514,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void AddToQueue_Click(object sender, RoutedEventArgs e)
+        public void AddToQueue_Click(object sender, RoutedEventArgs e)
         {
             var input = UrlTextBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -1366,18 +1548,18 @@ namespace KennDev.VideoTools
             UpdateQueueCount();
         }
 
-        private void StartAllQueue_Click(object sender, RoutedEventArgs e)
+        public void StartAllQueue_Click(object sender, RoutedEventArgs e)
         {
             // Queue tự động xử lý
             StatusText.Text = "▶ Đang xử lý hàng đợi...";
         }
 
-        private void PauseQueue_Click(object sender, RoutedEventArgs e)
+        public void PauseQueue_Click(object sender, RoutedEventArgs e)
         {
             StatusText.Text = "⏸ Đã tạm dừng";
         }
 
-        private void ClearQueue_Click(object sender, RoutedEventArgs e)
+        public void ClearQueue_Click(object sender, RoutedEventArgs e)
         {
             DownloadQueue.Clear();
             UpdateQueueCount();
@@ -1433,7 +1615,7 @@ namespace KennDev.VideoTools
 
         #region Video Editor Tab Events
 
-        private void OpenVideoEditor_Click(object sender, RoutedEventArgs e)
+        public void OpenVideoEditor_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1469,7 +1651,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        public void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer.NaturalDuration.HasTimeSpan)
             {
@@ -1479,7 +1661,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        public void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
         {
             VideoPlayer.Stop();
             _isVideoPlaying = false;
@@ -1502,7 +1684,7 @@ namespace KennDev.VideoTools
             VideoTimeText.Text = $"{current:hh\\:mm\\:ss} / {_videoDuration:hh\\:mm\\:ss}";
         }
 
-        private void VideoPlayPause_Click(object sender, RoutedEventArgs e)
+        public void VideoPlayPause_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1520,12 +1702,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoSeekStart_Click(object sender, RoutedEventArgs e)
+        public void VideoSeekStart_Click(object sender, RoutedEventArgs e)
         {
             VideoPlayer.Position = TimeSpan.Zero;
         }
 
-        private void VideoSeekEnd_Click(object sender, RoutedEventArgs e)
+        public void VideoSeekEnd_Click(object sender, RoutedEventArgs e)
         {
             if (_videoDuration.TotalSeconds > 5)
             {
@@ -1533,23 +1715,23 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoMute_Click(object sender, RoutedEventArgs e)
+        public void VideoMute_Click(object sender, RoutedEventArgs e)
         {
             VideoPlayer.IsMuted = !VideoPlayer.IsMuted;
         }
 
-        private void VideoSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        public void VideoSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
             _isDraggingSlider = true;
         }
 
-        private void VideoSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+        public void VideoSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
             VideoPlayer.Position = TimeSpan.FromSeconds(VideoSlider.Value);
         }
 
-        private void VideoSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        public void VideoSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_isDraggingSlider)
             {
@@ -1558,7 +1740,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TrimVideo_Click(object sender, RoutedEventArgs e)
+        public async void TrimVideo_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1575,13 +1757,13 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã cắt: {Path.GetFileName(output)}";
         }
 
-        private void MergeVideos_Click(object sender, RoutedEventArgs e)
+        public void MergeVideos_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement merge dialog
             MessageBox.Show("Tính năng ghép video sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ChangeSpeed_Click(object sender, RoutedEventArgs e)
+        public async void ChangeSpeed_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1590,37 +1772,37 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã hoàn thành: {Path.GetFileName(output)}";
         }
 
-        private void ResizeVideo_Click(object sender, RoutedEventArgs e)
+        public void ResizeVideo_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement resize dialog
             MessageBox.Show("Tính năng resize sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddText_Click(object sender, RoutedEventArgs e)
+        public void AddText_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement text overlay dialog
             MessageBox.Show("Tính năng thêm text sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddWatermark_Click(object sender, RoutedEventArgs e)
+        public void AddWatermark_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement watermark dialog
             MessageBox.Show("Tính năng thêm watermark sẽ được cập nhật!", "Thông báo");
         }
 
-        private void BurnSubtitles_Click(object sender, RoutedEventArgs e)
+        public void BurnSubtitles_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement subtitle dialog
             MessageBox.Show("Tính năng burn phụ đề sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddMusic_Click(object sender, RoutedEventArgs e)
+        public void AddMusic_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement music dialog
             MessageBox.Show("Tính năng thêm nhạc sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ExtractAudio_Click(object sender, RoutedEventArgs e)
+        public async void ExtractAudio_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1629,13 +1811,13 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã trích xuất: {Path.GetFileName(output)}";
         }
 
-        private void ReplaceVoice_Click(object sender, RoutedEventArgs e)
+        public void ReplaceVoice_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement voice replacement
             MessageBox.Show("Tính năng thay voice sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
+        public async void ApplyFilter_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1650,7 +1832,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AutoCutSilence_Click(object sender, RoutedEventArgs e)
+        public async void AutoCutSilence_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1674,7 +1856,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AutoCaptions_Click(object sender, RoutedEventArgs e)
+        public async void AutoCaptions_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1708,7 +1890,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void AutoBGM_Click(object sender, RoutedEventArgs e)
+        public void AutoBGM_Click(object sender, RoutedEventArgs e)
         {
             MessageBox.Show("Vui lòng chọn file nhạc nền!", "Thông báo");
             var openFileDialog = new OpenFileDialog { Filter = "Audio Files|*.mp3;*.wav;*.m4a" };
@@ -1719,7 +1901,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void ExportVideo_Click(object sender, RoutedEventArgs e)
+        public async void ExportVideo_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1743,7 +1925,7 @@ namespace KennDev.VideoTools
 
         #region Auto Review Tab Events
 
-        private void SelectReviewInput_Click(object sender, RoutedEventArgs e)
+        public void SelectReviewInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1755,7 +1937,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectWatermark_Click(object sender, RoutedEventArgs e)
+        public void SelectWatermark_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1767,7 +1949,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void StartAutoReview_Click(object sender, RoutedEventArgs e)
+        public async void StartAutoReview_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = ReviewInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -1863,7 +2045,7 @@ namespace KennDev.VideoTools
 
         #region AI Tools Tab Events
 
-        private async void GenerateTTS_Click(object sender, RoutedEventArgs e)
+        public async void GenerateTTS_Click(object sender, RoutedEventArgs e)
         {
             var text = TTSInputText.Text;
             if (string.IsNullOrEmpty(text))
@@ -1907,7 +2089,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectSTTInput_Click(object sender, RoutedEventArgs e)
+        public void SelectSTTInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1919,7 +2101,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TranscribeAudio_Click(object sender, RoutedEventArgs e)
+        public async void TranscribeAudio_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = STTInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -1965,7 +2147,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectSceneInput_Click(object sender, RoutedEventArgs e)
+        public void SelectSceneInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1977,7 +2159,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void DetectScenes_Click(object sender, RoutedEventArgs e)
+        public async void DetectScenes_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = SceneInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -2012,7 +2194,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void FindHighlights_Click(object sender, RoutedEventArgs e)
+        public async void FindHighlights_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = SceneInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -2048,7 +2230,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void ExtractAllHighlights_Click(object sender, RoutedEventArgs e)
+        public void ExtractAllHighlights_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement extract all highlights
             MessageBox.Show("Tính năng đang được phát triển!", "Thông báo");
@@ -2062,7 +2244,7 @@ namespace KennDev.VideoTools
         private List<TrendingVideo> _currentTrendingVideos = new();
         private ChannelAnalysis? _currentChannelAnalysis;
 
-        private void TrendPlatformCombo_Changed(object sender, SelectionChangedEventArgs e)
+        public void TrendPlatformCombo_Changed(object sender, SelectionChangedEventArgs e)
         {
             // Kiểm tra null khi khởi tạo
             if (TrendingVideosList == null) return;
@@ -2072,7 +2254,7 @@ namespace KennDev.VideoTools
             TrendingVideosList.ItemsSource = null;
         }
 
-        private async void GetTrending_Click(object sender, RoutedEventArgs e)
+        public async void GetTrending_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -2138,7 +2320,7 @@ namespace KennDev.VideoTools
             Dispatcher.Invoke(() => StatusText.Text = msg);
         }
 
-        private void TrendingVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void TrendingVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (TrendingVideosList.SelectedItem is TrendingVideoDisplay video)
             {
@@ -2148,7 +2330,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AnalyzeTrends_Click(object sender, RoutedEventArgs e)
+        public async void AnalyzeTrends_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -2195,7 +2377,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AnalyzeChannel_Click(object sender, RoutedEventArgs e)
+        public async void AnalyzeChannel_Click(object sender, RoutedEventArgs e)
         {
             try
             {
@@ -2269,13 +2451,13 @@ namespace KennDev.VideoTools
 
         #region 📺 Bilibili Tab Events
 
-        private void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
+        public void BiliUrl_GotFocus(object sender, RoutedEventArgs e)
         {
             if (BiliUrlBox.Text == "https://www.bilibili.com/video/BV...")
                 BiliUrlBox.Text = "";
         }
 
-        private async void BiliParse_Click(object sender, RoutedEventArgs e)
+        public async void BiliParse_Click(object sender, RoutedEventArgs e)
         {
             string input = BiliUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
@@ -2367,7 +2549,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BiliBrowse_Click(object sender, RoutedEventArgs e)
+        public void BiliBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog
             {
@@ -2384,7 +2566,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void BiliDownload_Click(object sender, RoutedEventArgs e)
+        public async void BiliDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = BiliUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.bilibili.com/video/BV...")
@@ -2482,26 +2664,51 @@ namespace KennDev.VideoTools
                 int successCount = 0;
                 int failCount = 0;
                 
-                // Set tracking variables
-                _totalVideos = urls.Count;
-                
-                // Debug: show URL count
-                AppendBiliLog($"[Debug] Tìm thấy {urls.Count} URL để tải");
+                // Phase 1: Đếm tổng số tập thực tế từ tất cả URL
+                AppendBiliLog($"[Phân tích] Đang kiểm tra số lượng tập từ {urls.Count} URL...");
+                var urlPageCounts = new List<int>();
+                int totalEpisodes = 0;
                 
                 for (int i = 0; i < urls.Count; i++)
                 {
                     try
                     {
-                        _currentVideoIndex = i + 1;
-                        
+                        int pageCount = await _bilibiliService.GetPageCountAsync(urls[i]);
+                        urlPageCounts.Add(pageCount);
+                        totalEpisodes += pageCount;
+                        AppendBiliLog($"[URL {i + 1}] {urls[i]} - {pageCount} tập");
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendBiliLog($"[URL {i + 1}] Lỗi khi kiểm tra: {ex.Message} - Giả định 1 tập");
+                        urlPageCounts.Add(1);
+                        totalEpisodes += 1;
+                    }
+                }
+                
+                // Set tracking variables với tổng số tập thực tế
+                _totalVideos = totalEpisodes;
+                _currentVideoIndex = 0;
+                
+                AppendBiliLog($"[Tổng kết] Tổng cộng {totalEpisodes} tập từ {urls.Count} URL");
+                
+                // Phase 2: Download từng URL
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    try
+                    {
                         // Update options with video index for custom filename
                         options.VideoIndex = i + 1;
                         options.TotalVideos = urls.Count;
                         
-                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]}");
-                        BiliProgressBar.Value = 0;
-                        BiliProgressText.Text = $"Video {i + 1}/{urls.Count} - 0%";
+                        int episodesInThisUrl = urlPageCounts[i];
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]} ({episodesInThisUrl} tập)");
+                        
                         await _bilibiliService.DownloadAsync(urls[i], savePath, options, _bilibiliCancellationTokenSource.Token);
+                        
+                        // Cập nhật video index sau khi tải xong URL này
+                        _currentVideoIndex += episodesInThisUrl;
+                        
                         successCount++;
                         AppendBiliLog($"[{i + 1}/{urls.Count}] ✓ Hoàn tất");
                     }
@@ -2553,7 +2760,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void BiliCancel_Click(object sender, RoutedEventArgs e)
+        public void BiliCancel_Click(object sender, RoutedEventArgs e)
         {
             if (_bilibiliCancellationTokenSource != null && !_bilibiliCancellationTokenSource.IsCancellationRequested)
             {
@@ -2578,13 +2785,13 @@ namespace KennDev.VideoTools
 
         private CancellationTokenSource? _tiktokCancellationTokenSource;
 
-        private void TikTokUrl_GotFocus(object sender, RoutedEventArgs e)
+        public void TikTokUrl_GotFocus(object sender, RoutedEventArgs e)
         {
             if (TikTokUrlBox.Text == "https://www.tiktok.com/@username")
                 TikTokUrlBox.Text = "";
         }
 
-        private void TikTokBrowse_Click(object sender, RoutedEventArgs e)
+        public void TikTokBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog
             {
@@ -2601,7 +2808,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TikTokParse_Click(object sender, RoutedEventArgs e)
+        public async void TikTokParse_Click(object sender, RoutedEventArgs e)
         {
             string input = TikTokUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
@@ -2796,7 +3003,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TikTokDownload_Click(object sender, RoutedEventArgs e)
+        public async void TikTokDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = TikTokUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
@@ -3174,7 +3381,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void TikTokCancel_Click(object sender, RoutedEventArgs e)
+        public void TikTokCancel_Click(object sender, RoutedEventArgs e)
         {
             if (_tiktokCancellationTokenSource != null && !_tiktokCancellationTokenSource.IsCancellationRequested)
             {
@@ -3195,7 +3402,7 @@ namespace KennDev.VideoTools
 
         #region === YOUTUBE TAB ===
 
-        private async void YouTubeParse_Click(object sender, RoutedEventArgs e)
+        public async void YouTubeParse_Click(object sender, RoutedEventArgs e)
         {
             string input = YouTubeUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -3322,7 +3529,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
+        public async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = YouTubeUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -3526,14 +3733,14 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void YouTubeCancel_Click(object sender, RoutedEventArgs e)
+        public void YouTubeCancel_Click(object sender, RoutedEventArgs e)
         {
             _youtubeCancellationTokenSource?.Cancel();
             YouTubeProgressPanel.Visibility = Visibility.Collapsed;
             AppendYouTubeLog("[✖] Đã hủy");
         }
 
-        private void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
+        public void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog();
             if (dialog.ShowDialog() == true)
