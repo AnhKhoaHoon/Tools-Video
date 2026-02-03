@@ -217,7 +217,7 @@ namespace KennDev.VideoTools.Core
 
         public async Task<string?> TranslateAsync(string text, string targetLanguage, string? sourceLanguage = null)
         {
-            return await _service.TranslateAsync(text, targetLanguage, sourceLanguage);
+            return await _service.TranslateAsync(text, targetLanguage, sourceLanguage ?? "auto");
         }
     }
 

@@ -262,6 +262,12 @@ namespace KennDev.VideoTools
                     BiliProgressText.Text = $"{progress:F1}%";
                 }
             });
+            _bilibiliService.EpisodeStarted += (s, episodeNum) => Dispatcher.Invoke(() =>
+            {
+                _currentVideoIndex++;
+                BiliProgressBar.Value = 0;
+                BiliProgressText.Text = $"Video {_currentVideoIndex}/{_totalVideos} - 0%";
+            });
 
             _smartEditor.LogMessage += (s, e) => LogToConsole(e);
             _aiService.LogMessage += (s, e) => LogToConsole(e);
@@ -2658,26 +2664,51 @@ namespace KennDev.VideoTools
                 int successCount = 0;
                 int failCount = 0;
                 
-                // Set tracking variables
-                _totalVideos = urls.Count;
-                
-                // Debug: show URL count
-                AppendBiliLog($"[Debug] Tìm thấy {urls.Count} URL để tải");
+                // Phase 1: Đếm tổng số tập thực tế từ tất cả URL
+                AppendBiliLog($"[Phân tích] Đang kiểm tra số lượng tập từ {urls.Count} URL...");
+                var urlPageCounts = new List<int>();
+                int totalEpisodes = 0;
                 
                 for (int i = 0; i < urls.Count; i++)
                 {
                     try
                     {
-                        _currentVideoIndex = i + 1;
-                        
+                        int pageCount = await _bilibiliService.GetPageCountAsync(urls[i]);
+                        urlPageCounts.Add(pageCount);
+                        totalEpisodes += pageCount;
+                        AppendBiliLog($"[URL {i + 1}] {urls[i]} - {pageCount} tập");
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendBiliLog($"[URL {i + 1}] Lỗi khi kiểm tra: {ex.Message} - Giả định 1 tập");
+                        urlPageCounts.Add(1);
+                        totalEpisodes += 1;
+                    }
+                }
+                
+                // Set tracking variables với tổng số tập thực tế
+                _totalVideos = totalEpisodes;
+                _currentVideoIndex = 0;
+                
+                AppendBiliLog($"[Tổng kết] Tổng cộng {totalEpisodes} tập từ {urls.Count} URL");
+                
+                // Phase 2: Download từng URL
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    try
+                    {
                         // Update options with video index for custom filename
                         options.VideoIndex = i + 1;
                         options.TotalVideos = urls.Count;
                         
-                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]}");
-                        BiliProgressBar.Value = 0;
-                        BiliProgressText.Text = $"Video {i + 1}/{urls.Count} - 0%";
+                        int episodesInThisUrl = urlPageCounts[i];
+                        AppendBiliLog($"[{i + 1}/{urls.Count}] Bắt đầu tải: {urls[i]} ({episodesInThisUrl} tập)");
+                        
                         await _bilibiliService.DownloadAsync(urls[i], savePath, options, _bilibiliCancellationTokenSource.Token);
+                        
+                        // Cập nhật video index sau khi tải xong URL này
+                        _currentVideoIndex += episodesInThisUrl;
+                        
                         successCount++;
                         AppendBiliLog($"[{i + 1}/{urls.Count}] ✓ Hoàn tất");
                     }
