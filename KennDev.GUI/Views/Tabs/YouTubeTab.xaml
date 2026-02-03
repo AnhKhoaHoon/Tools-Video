@@ -113,7 +113,14 @@
                         <Button x:Name="YouTubeCancelButton" Content="❌ Hủy" HorizontalAlignment="Right" 
                                 Style="{StaticResource SecondaryButton}" Padding="8,4" Click="YouTubeCancel_Click"/>
                     </Grid>
-                    <ProgressBar x:Name="YouTubeProgressBar" Height="8" Margin="0,8,0,0" Style="{StaticResource ModernProgressBarStyle}"/>
+                    <ProgressBar x:Name="YouTubeProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" Margin="0,8,0,0">
+                        <ProgressBar.Background>
+                            <SolidColorBrush Color="#2D2D44"/>
+                        </ProgressBar.Background>
+                        <ProgressBar.Foreground>
+                            <SolidColorBrush Color="{StaticResource PrimaryColor}"/>
+                        </ProgressBar.Foreground>
+                    </ProgressBar>
                 </StackPanel>
             </Border>
 
