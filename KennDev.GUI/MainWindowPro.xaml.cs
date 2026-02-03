@@ -146,6 +146,30 @@ namespace KennDev.VideoTools
         private Slider VideoSlider => EditorTabControl.VideoSliderControl;
         private ComboBox ExportPresetCombo => EditorTabControl.ExportPresetComboControl;
 
+        // Review Tab Controls
+        private TextBox ReviewInputPath => ReviewTabControl.ReviewInputPathControl;
+        private ComboBox MaxHighlightsCombo => ReviewTabControl.MaxHighlightsComboControl;
+        private ComboBox HighlightDurationCombo => ReviewTabControl.HighlightDurationComboControl;
+        private CheckBox GenerateVoiceCheck => ReviewTabControl.GenerateVoiceCheckControl;
+        private StackPanel VoiceOptionsPanel => ReviewTabControl.VoiceOptionsPanelControl;
+        private ComboBox VoiceSelectCombo => ReviewTabControl.VoiceSelectComboControl;
+        private Slider VoiceSpeedSlider => ReviewTabControl.VoiceSpeedSliderControl;
+        private CheckBox AddSubtitlesCheck => ReviewTabControl.AddSubtitlesCheckControl;
+        private CheckBox AddWatermarkCheck => ReviewTabControl.AddWatermarkCheckControl;
+        private Grid WatermarkPathPanel => ReviewTabControl.WatermarkPathPanelControl;
+        private TextBox WatermarkPathBox => ReviewTabControl.WatermarkPathBoxControl;
+        private TextBlock ReviewProgressText => ReviewTabControl.ReviewProgressTextControl;
+        private ProgressBar ReviewProgressBar => ReviewTabControl.ReviewProgressBarControl;
+        private TextBlock ReviewStageText => ReviewTabControl.ReviewStageTextControl;
+        private TextBlock Step1 => ReviewTabControl.Step1Control;
+        private TextBlock Step2 => ReviewTabControl.Step2Control;
+        private TextBlock Step3 => ReviewTabControl.Step3Control;
+        private TextBlock Step4 => ReviewTabControl.Step4Control;
+        private TextBlock Step5 => ReviewTabControl.Step5Control;
+        private TextBlock Step6 => ReviewTabControl.Step6Control;
+        private ScrollViewer ReviewLogScroller => ReviewTabControl.ReviewLogScrollerControl;
+        private TextBlock ReviewLogText => ReviewTabControl.ReviewLogTextControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -1844,7 +1868,7 @@ namespace KennDev.VideoTools
 
         #region Auto Review Tab Events
 
-        private void SelectReviewInput_Click(object sender, RoutedEventArgs e)
+        public void SelectReviewInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1856,7 +1880,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectWatermark_Click(object sender, RoutedEventArgs e)
+        public void SelectWatermark_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1868,7 +1892,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void StartAutoReview_Click(object sender, RoutedEventArgs e)
+        public async void StartAutoReview_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = ReviewInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
