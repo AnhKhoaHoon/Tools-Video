@@ -11,8 +11,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Navigation;
 using System.Windows.Threading;
+using KennDev.VideoTools.Core.DI;
 using KennDev.VideoTools.Models;
 using KennDev.VideoTools.Services;
+using KennDev.VideoTools.ViewModels;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
@@ -21,6 +23,9 @@ namespace KennDev.VideoTools
 {
     public partial class MainWindowPro : Window
     {
+        // MVVM: MainViewModel - được bind vào DataContext
+        public MainViewModel ViewModel { get; }
+
         private readonly string _basePath;
         private readonly DownloadService _downloadService;
         private readonly BilibiliDownloadService _bilibiliService;
@@ -52,6 +57,10 @@ namespace KennDev.VideoTools
         public MainWindowPro()
         {
             InitializeComponent();
+
+            // MVVM: Khởi tạo MainViewModel và set DataContext
+            ViewModel = ServiceLocator.Current.Resolve<MainViewModel>();
+            DataContext = ViewModel;
 
             // Thiết lập base path
             _basePath = AppDomain.CurrentDomain.BaseDirectory;
