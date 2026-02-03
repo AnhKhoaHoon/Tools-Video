@@ -142,10 +142,10 @@
                     </Grid>
                     <ProgressBar x:Name="BiliProgressBar" Height="8" Minimum="0" Maximum="100" Value="0">
                         <ProgressBar.Background>
-                            <SolidColorBrush Color="{StaticResource BackgroundLight}"/>
+                            <SolidColorBrush Color="#2D2D44"/>
                         </ProgressBar.Background>
                         <ProgressBar.Foreground>
-                            <SolidColorBrush Color="{StaticResource BilibiliPink}"/>
+                            <SolidColorBrush Color="{StaticResource PrimaryColor}"/>
                         </ProgressBar.Foreground>
                     </ProgressBar>
                     <TextBlock x:Name="BiliProgressText" Text="0%" Foreground="{StaticResource TextSecondary}" FontSize="12" HorizontalAlignment="Center" Margin="0,8,0,0"/>
