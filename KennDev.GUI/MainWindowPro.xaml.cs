@@ -136,6 +136,16 @@ namespace KennDev.VideoTools
         private TextBlock QueueCountText => DownloadTabControl.QueueCountTextControl;
         private ListBox DownloadQueueList => DownloadTabControl.DownloadQueueListControl;
 
+        // Editor Tab Controls
+        private MediaElement VideoPlayer => EditorTabControl.VideoPlayerControl;
+        private StackPanel EditorVideoPlaceholder => EditorTabControl.EditorVideoPlaceholderControl;
+        private Border VideoInfoOverlay => EditorTabControl.VideoInfoOverlayControl;
+        private TextBlock VideoInfoText => EditorTabControl.VideoInfoTextControl;
+        private Button PlayPauseBtn => EditorTabControl.PlayPauseBtnControl;
+        private TextBlock VideoTimeText => EditorTabControl.VideoTimeTextControl;
+        private Slider VideoSlider => EditorTabControl.VideoSliderControl;
+        private ComboBox ExportPresetCombo => EditorTabControl.ExportPresetComboControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -1524,7 +1534,7 @@ namespace KennDev.VideoTools
 
         #region Video Editor Tab Events
 
-        private void OpenVideoEditor_Click(object sender, RoutedEventArgs e)
+        public void OpenVideoEditor_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1560,7 +1570,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        public void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
         {
             if (VideoPlayer.NaturalDuration.HasTimeSpan)
             {
@@ -1570,7 +1580,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        public void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
         {
             VideoPlayer.Stop();
             _isVideoPlaying = false;
@@ -1593,7 +1603,7 @@ namespace KennDev.VideoTools
             VideoTimeText.Text = $"{current:hh\\:mm\\:ss} / {_videoDuration:hh\\:mm\\:ss}";
         }
 
-        private void VideoPlayPause_Click(object sender, RoutedEventArgs e)
+        public void VideoPlayPause_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1611,12 +1621,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoSeekStart_Click(object sender, RoutedEventArgs e)
+        public void VideoSeekStart_Click(object sender, RoutedEventArgs e)
         {
             VideoPlayer.Position = TimeSpan.Zero;
         }
 
-        private void VideoSeekEnd_Click(object sender, RoutedEventArgs e)
+        public void VideoSeekEnd_Click(object sender, RoutedEventArgs e)
         {
             if (_videoDuration.TotalSeconds > 5)
             {
@@ -1624,23 +1634,23 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoMute_Click(object sender, RoutedEventArgs e)
+        public void VideoMute_Click(object sender, RoutedEventArgs e)
         {
             VideoPlayer.IsMuted = !VideoPlayer.IsMuted;
         }
 
-        private void VideoSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        public void VideoSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
             _isDraggingSlider = true;
         }
 
-        private void VideoSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
+        public void VideoSlider_PreviewMouseUp(object sender, MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
             VideoPlayer.Position = TimeSpan.FromSeconds(VideoSlider.Value);
         }
 
-        private void VideoSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        public void VideoSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_isDraggingSlider)
             {
@@ -1649,7 +1659,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TrimVideo_Click(object sender, RoutedEventArgs e)
+        public async void TrimVideo_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1666,13 +1676,13 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã cắt: {Path.GetFileName(output)}";
         }
 
-        private void MergeVideos_Click(object sender, RoutedEventArgs e)
+        public void MergeVideos_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement merge dialog
             MessageBox.Show("Tính năng ghép video sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ChangeSpeed_Click(object sender, RoutedEventArgs e)
+        public async void ChangeSpeed_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1681,37 +1691,37 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã hoàn thành: {Path.GetFileName(output)}";
         }
 
-        private void ResizeVideo_Click(object sender, RoutedEventArgs e)
+        public void ResizeVideo_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement resize dialog
             MessageBox.Show("Tính năng resize sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddText_Click(object sender, RoutedEventArgs e)
+        public void AddText_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement text overlay dialog
             MessageBox.Show("Tính năng thêm text sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddWatermark_Click(object sender, RoutedEventArgs e)
+        public void AddWatermark_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement watermark dialog
             MessageBox.Show("Tính năng thêm watermark sẽ được cập nhật!", "Thông báo");
         }
 
-        private void BurnSubtitles_Click(object sender, RoutedEventArgs e)
+        public void BurnSubtitles_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement subtitle dialog
             MessageBox.Show("Tính năng burn phụ đề sẽ được cập nhật!", "Thông báo");
         }
 
-        private void AddMusic_Click(object sender, RoutedEventArgs e)
+        public void AddMusic_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement music dialog
             MessageBox.Show("Tính năng thêm nhạc sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ExtractAudio_Click(object sender, RoutedEventArgs e)
+        public async void ExtractAudio_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1720,13 +1730,13 @@ namespace KennDev.VideoTools
             StatusText.Text = $"✓ Đã trích xuất: {Path.GetFileName(output)}";
         }
 
-        private void ReplaceVoice_Click(object sender, RoutedEventArgs e)
+        public void ReplaceVoice_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement voice replacement
             MessageBox.Show("Tính năng thay voice sẽ được cập nhật!", "Thông báo");
         }
 
-        private async void ApplyFilter_Click(object sender, RoutedEventArgs e)
+        public async void ApplyFilter_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
@@ -1741,7 +1751,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AutoCutSilence_Click(object sender, RoutedEventArgs e)
+        public async void AutoCutSilence_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1765,7 +1775,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void AutoCaptions_Click(object sender, RoutedEventArgs e)
+        public async void AutoCaptions_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath))
             {
@@ -1799,7 +1809,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void AutoBGM_Click(object sender, RoutedEventArgs e)
+        public void AutoBGM_Click(object sender, RoutedEventArgs e)
         {
             MessageBox.Show("Vui lòng chọn file nhạc nền!", "Thông báo");
             var openFileDialog = new OpenFileDialog { Filter = "Audio Files|*.mp3;*.wav;*.m4a" };
@@ -1810,7 +1820,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void ExportVideo_Click(object sender, RoutedEventArgs e)
+        public async void ExportVideo_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_currentVideoPath)) return;
 
