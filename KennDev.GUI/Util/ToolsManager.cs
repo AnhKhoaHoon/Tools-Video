@@ -57,33 +57,24 @@ namespace KennDev.VideoTools.Util
                 // Check và install FFmpeg
                 if (!IsFFmpegInstalled())
                 {
-                    ProgressMessage?.Invoke(null, "📥 FFmpeg chưa có, đang tự động tải...");
+                    ProgressMessage?.Invoke(null, "📥 Đang cài đặt công cụ hỗ trợ...");
                     var ffmpegOk = await InstallFFmpegAsync();
                     if (!ffmpegOk)
                     {
-                        ProgressMessage?.Invoke(null, "❌ Không thể cài FFmpeg");
+                        ProgressMessage?.Invoke(null, "❌ Không thể cài đặt công cụ");
                         return false;
                     }
-                }
-                else
-                {
-                    ProgressMessage?.Invoke(null, "✅ FFmpeg đã sẵn sàng");
                 }
 
                 // Check và install yt-dlp
                 if (!IsYtDlpInstalled())
                 {
-                    ProgressMessage?.Invoke(null, "📥 yt-dlp chưa có, đang tự động tải...");
                     var ytdlpOk = await InstallYtDlpAsync();
                     if (!ytdlpOk)
                     {
-                        ProgressMessage?.Invoke(null, "❌ Không thể cài yt-dlp");
+                        ProgressMessage?.Invoke(null, "❌ Không thể cài đặt công cụ");
                         return false;
                     }
-                }
-                else
-                {
-                    ProgressMessage?.Invoke(null, "✅ yt-dlp đã sẵn sàng");
                 }
 
                 ProgressMessage?.Invoke(null, "✅ Tất cả công cụ đã sẵn sàng!");
@@ -113,7 +104,7 @@ namespace KennDev.VideoTools.Util
         {
             try
             {
-                ProgressMessage?.Invoke(null, "📥 Đang tải FFmpeg từ GitHub... (~100MB, có thể mất vài phút)");
+                ProgressMessage?.Invoke(null, "📥 Đang tải công cụ... (~100MB, có thể mất vài phút)");
 
                 string zipPath = Path.Combine(ToolsFolder, "ffmpeg.zip");
 
@@ -151,7 +142,7 @@ namespace KennDev.VideoTools.Util
                     }
                 }
 
-                ProgressMessage?.Invoke(null, "📦 Đang giải nén FFmpeg...");
+                ProgressMessage?.Invoke(null, "📦 Đang giải nén...");
 
                 // Extract ZIP
                 string tempExtractPath = Path.Combine(ToolsFolder, "ffmpeg_temp");
@@ -170,11 +161,11 @@ namespace KennDev.VideoTools.Util
                     File.Copy(ffmpegExe, FFmpegPath, true);
                     File.Copy(ffprobeExe, FFprobePath, true);
 
-                    ProgressMessage?.Invoke(null, $"✅ FFmpeg đã cài đặt tại: {FFmpegFolder}");
+                    ProgressMessage?.Invoke(null, "✅ Cài đặt hoàn tất");
                 }
                 else
                 {
-                    throw new FileNotFoundException("Không tìm thấy ffmpeg.exe hoặc ffprobe.exe trong file tải về");
+                    throw new FileNotFoundException("Không tìm thấy file cần thiết trong file tải về");
                 }
 
                 // Cleanup
@@ -185,7 +176,7 @@ namespace KennDev.VideoTools.Util
             }
             catch (Exception ex)
             {
-                ProgressMessage?.Invoke(null, $"❌ Lỗi cài FFmpeg: {ex.Message}");
+                ProgressMessage?.Invoke(null, $"❌ Lỗi cài đặt: {ex.Message}");
                 return false;
             }
         }
@@ -246,7 +237,7 @@ namespace KennDev.VideoTools.Util
         {
             try
             {
-                ProgressMessage?.Invoke(null, "📥 Đang tải yt-dlp từ GitHub...");
+                // Silent download - no message
 
                 using var client = new HttpClient();
                 client.Timeout = TimeSpan.FromMinutes(5);
@@ -258,12 +249,12 @@ namespace KennDev.VideoTools.Util
                 var bytes = await response.Content.ReadAsByteArrayAsync();
                 await File.WriteAllBytesAsync(YtDlpPath, bytes);
 
-                ProgressMessage?.Invoke(null, $"✅ yt-dlp đã cài đặt tại: {YtDlpPath}");
+                // Silent - no message
                 return true;
             }
             catch (Exception ex)
             {
-                ProgressMessage?.Invoke(null, $"❌ Lỗi cài yt-dlp: {ex.Message}");
+                ProgressMessage?.Invoke(null, $"❌ Lỗi cài đặt: {ex.Message}");
                 return false;
             }
         }
