@@ -114,6 +114,16 @@ namespace KennDev.VideoTools
         private TextBlock TikTokProgressText => TikTokTabControl.TikTokProgressTextControl;
         private TextBox TikTokLogBox => TikTokTabControl.TikTokLogBoxControl;
 
+        // AITools Tab Controls
+        private TextBox TTSInputText => AIToolsTabControl.TTSInputTextControl;
+        private ComboBox TTSVoiceCombo => AIToolsTabControl.TTSVoiceComboControl;
+        private TextBox STTInputPath => AIToolsTabControl.STTInputPathControl;
+        private ComboBox WhisperModelCombo => AIToolsTabControl.WhisperModelComboControl;
+        private CheckBox ExportSrtCheck => AIToolsTabControl.ExportSrtCheckControl;
+        private TextBox STTResultText => AIToolsTabControl.STTResultTextControl;
+        private TextBox SceneInputPath => AIToolsTabControl.SceneInputPathControl;
+        private ListBox SceneResultList => AIToolsTabControl.SceneResultListControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -1932,7 +1942,7 @@ namespace KennDev.VideoTools
 
         #region AI Tools Tab Events
 
-        private async void GenerateTTS_Click(object sender, RoutedEventArgs e)
+        public async void GenerateTTS_Click(object sender, RoutedEventArgs e)
         {
             var text = TTSInputText.Text;
             if (string.IsNullOrEmpty(text))
@@ -1976,7 +1986,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectSTTInput_Click(object sender, RoutedEventArgs e)
+        public void SelectSTTInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -1988,7 +1998,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TranscribeAudio_Click(object sender, RoutedEventArgs e)
+        public async void TranscribeAudio_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = STTInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -2034,7 +2044,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectSceneInput_Click(object sender, RoutedEventArgs e)
+        public void SelectSceneInput_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -2046,7 +2056,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void DetectScenes_Click(object sender, RoutedEventArgs e)
+        public async void DetectScenes_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = SceneInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -2081,7 +2091,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void FindHighlights_Click(object sender, RoutedEventArgs e)
+        public async void FindHighlights_Click(object sender, RoutedEventArgs e)
         {
             var inputPath = SceneInputPath.Text;
             if (string.IsNullOrEmpty(inputPath) || !File.Exists(inputPath))
@@ -2117,7 +2127,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void ExtractAllHighlights_Click(object sender, RoutedEventArgs e)
+        public void ExtractAllHighlights_Click(object sender, RoutedEventArgs e)
         {
             // TODO: Implement extract all highlights
             MessageBox.Show("Tính năng đang được phát triển!", "Thông báo");
