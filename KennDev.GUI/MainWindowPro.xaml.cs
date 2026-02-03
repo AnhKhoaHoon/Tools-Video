@@ -54,6 +54,37 @@ namespace KennDev.VideoTools
         public ObservableCollection<SceneResultItem> SceneResults { get; } = new();
         public ObservableCollection<HuntedVideo> HuntedVideos { get; } = new();
 
+        // ═══ Hunter Tab Controls ═══
+        private TextBox HunterKeywordBox => HunterTabControl.HunterKeywordBoxControl;
+        private RadioButton HuntBilibiliCheck => HunterTabControl.HuntBilibiliCheckControl;
+        private RadioButton HuntDouyinCheck => HunterTabControl.HuntDouyinCheckControl;
+        private RadioButton HuntTikTokCheck => HunterTabControl.HuntTikTokCheckControl;
+        private RadioButton HuntYouTubeCheck => HunterTabControl.HuntYouTubeCheckControl;
+        private ComboBox MinViewsCombo => HunterTabControl.MinViewsComboControl;
+        private ComboBox MaxResultsCombo => HunterTabControl.MaxResultsComboControl;
+        private ItemsControl TrendingKeywordsList => HunterTabControl.TrendingKeywordsListControl;
+        private TextBlock HuntResultCount => HunterTabControl.HuntResultCountControl;
+        private CheckBox SelectAllHuntedCheck => HunterTabControl.SelectAllHuntedCheckControl;
+        private TextBlock SelectedHuntedCount => HunterTabControl.SelectedHuntedCountControl;
+        private ListBox HuntedVideosList => HunterTabControl.HuntedVideosListControl;
+        private TextBlock PreviewVideoTitle => HunterTabControl.PreviewVideoTitleControl;
+        private MediaElement VideoPreviewPlayer => HunterTabControl.VideoPreviewPlayerControl;
+        private Microsoft.Web.WebView2.Wpf.WebView2 VideoPreviewBrowser => HunterTabControl.VideoPreviewBrowserControl;
+        private Border VideoPlaceholder => HunterTabControl.VideoPlaceholderControl;
+        private Border VideoLoadingIndicator => HunterTabControl.VideoLoadingIndicatorControl;
+        private TextBlock VideoCurrentTime => HunterTabControl.VideoCurrentTimeControl;
+        private Slider VideoProgressSlider => HunterTabControl.VideoProgressSliderControl;
+        private TextBlock VideoTotalTime => HunterTabControl.VideoTotalTimeControl;
+        private Button MuteButton => HunterTabControl.MuteButtonControl;
+        private Slider VolumeSlider => HunterTabControl.VolumeSliderControl;
+        private Button PlayPauseButton => HunterTabControl.PlayPauseButtonControl;
+        private ComboBox PlaybackSpeedCombo => HunterTabControl.PlaybackSpeedComboControl;
+        private TextBlock PreviewAuthor => HunterTabControl.PreviewAuthorControl;
+        private TextBlock PreviewPlatform => HunterTabControl.PreviewPlatformControl;
+        private TextBlock PreviewViews => HunterTabControl.PreviewViewsControl;
+        private TextBlock PreviewDescription => HunterTabControl.PreviewDescriptionControl;
+        private TextBlock HunterStatusText => HunterTabControl.HunterStatusTextControl;
+
         // Helper properties để truy cập controls từ UserControl tabs
         private TextBox BiliUrlBox => BilibiliTabControl.BiliUrlBoxControl;
         private Border BiliVideoInfoPanel => BilibiliTabControl.BiliVideoInfoPanelControl;
@@ -376,7 +407,7 @@ namespace KennDev.VideoTools
             catch { }
         }
 
-        private void QuickKeyword_Click(object sender, RoutedEventArgs e)
+        public void QuickKeyword_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string keyword)
             {
@@ -384,7 +415,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void TrendingKeyword_Click(object sender, RoutedEventArgs e)
+        public void TrendingKeyword_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string keyword)
             {
@@ -392,12 +423,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void RefreshTrending_Click(object sender, RoutedEventArgs e)
+        public async void RefreshTrending_Click(object sender, RoutedEventArgs e)
         {
             await LoadTrendingKeywordsAsync();
         }
 
-        private async void StartHunt_Click(object sender, RoutedEventArgs e)
+        public async void StartHunt_Click(object sender, RoutedEventArgs e)
         {
             var keyword = HunterKeywordBox.Text?.Trim();
             if (string.IsNullOrEmpty(keyword))
@@ -473,7 +504,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void SelectAllHunted_Click(object sender, RoutedEventArgs e)
+        public void SelectAllHunted_Click(object sender, RoutedEventArgs e)
         {
             if (SelectAllHuntedCheck.IsChecked == true)
             {
@@ -496,7 +527,7 @@ namespace KennDev.VideoTools
         private HuntedVideo? _currentPreviewVideo;
         // Note: _videoTimer and _isDraggingSlider are defined at class level
 
-        private void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public void HuntedVideosList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateSelectedCount();
             
@@ -507,7 +538,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public void HuntedVideosList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             // Double-click để xem video fullscreen trong browser
             if (HuntedVideosList.SelectedItem is HuntedVideo video)
@@ -826,7 +857,7 @@ namespace KennDev.VideoTools
                 </html>";
         }
 
-        private void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        public void VideoPreviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewPlayer.NaturalDuration.HasTimeSpan)
             {
@@ -839,7 +870,7 @@ namespace KennDev.VideoTools
             _videoTimer.Start();
         }
 
-        private void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        public void VideoPreviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
         {
             PlayPauseButton.Content = "▶";
             _videoTimer?.Stop();
@@ -903,7 +934,7 @@ namespace KennDev.VideoTools
 
         // Note: VideoTimer_Tick is defined elsewhere and shared
 
-        private async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
+        public async void PlayPauseButton_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -950,7 +981,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VideoRewind_Click(object sender, RoutedEventArgs e)
+        public async void VideoRewind_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -976,7 +1007,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VideoForward_Click(object sender, RoutedEventArgs e)
+        public async void VideoForward_Click(object sender, RoutedEventArgs e)
         {
             if (VideoPreviewBrowser.Visibility == Visibility.Visible && VideoPreviewBrowser.CoreWebView2 != null)
             {
@@ -1003,12 +1034,12 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public void VideoProgressSlider_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = true;
         }
 
-        private async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        public async void VideoProgressSlider_PreviewMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
             
@@ -1037,7 +1068,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        public async void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (VideoPreviewPlayer != null)
             {
@@ -1065,7 +1096,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void MuteButton_Click(object sender, RoutedEventArgs e)
+        public async void MuteButton_Click(object sender, RoutedEventArgs e)
         {
             if (VolumeSlider.Value > 0)
             {
@@ -1097,7 +1128,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        public async void PlaybackSpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (VideoPreviewPlayer != null && PlaybackSpeedCombo.SelectedItem is ComboBoxItem item)
             {
@@ -1127,7 +1158,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
+        public void OpenInBrowser_Click(object sender, RoutedEventArgs e)
         {
             if (_currentPreviewVideo != null && !string.IsNullOrEmpty(_currentPreviewVideo.VideoUrl))
             {
@@ -1146,7 +1177,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
+        public async void DownloadPreviewVideo_Click(object sender, RoutedEventArgs e)
         {
             if (_currentPreviewVideo == null)
             {
@@ -1216,7 +1247,7 @@ namespace KennDev.VideoTools
                 : ts.ToString(@"m\:ss");
         }
 
-        private async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
+        public async void DownloadSelectedHunted_Click(object sender, RoutedEventArgs e)
         {
             var selected = HuntedVideosList.SelectedItems.Cast<HuntedVideo>().ToList();
             if (selected.Count == 0)
