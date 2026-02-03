@@ -78,6 +78,42 @@ namespace KennDev.VideoTools
         private TextBlock BiliProgressText => BilibiliTabControl.BiliProgressTextControl;
         private Button BiliCancelButton => BilibiliTabControl.BiliCancelButtonControl;
 
+        // YouTube Tab Controls
+        private TextBox YouTubeUrlBox => YouTubeTabControl.YouTubeUrlBoxControl;
+        private Border YouTubeVideoInfoPanel => YouTubeTabControl.YouTubeVideoInfoPanelControl;
+        private TextBlock YouTubeVideoTitle => YouTubeTabControl.YouTubeVideoTitleControl;
+        private TextBlock YouTubeVideoAuthor => YouTubeTabControl.YouTubeVideoAuthorControl;
+        private TextBlock YouTubeVideoInfo => YouTubeTabControl.YouTubeVideoInfoControl;
+        private ComboBox YouTubeQualityCombo => YouTubeTabControl.YouTubeQualityComboControl;
+        private TextBox YouTubeConcurrentBox => YouTubeTabControl.YouTubeConcurrentBoxControl;
+        private TextBox YouTubeLimitBox => YouTubeTabControl.YouTubeLimitBoxControl;
+        private CheckBox YouTubeSubtitlesCheck => YouTubeTabControl.YouTubeSubtitlesCheckControl;
+        private CheckBox YouTubeThumbnailCheck => YouTubeTabControl.YouTubeThumbnailCheckControl;
+        private CheckBox YouTubeMetadataCheck => YouTubeTabControl.YouTubeMetadataCheckControl;
+        private TextBox YouTubeSavePathBox => YouTubeTabControl.YouTubeSavePathBoxControl;
+        private Border YouTubeProgressPanel => YouTubeTabControl.YouTubeProgressPanelControl;
+        private TextBlock YouTubeProgressText => YouTubeTabControl.YouTubeProgressTextControl;
+        private Button YouTubeCancelButton => YouTubeTabControl.YouTubeCancelButtonControl;
+        private ProgressBar YouTubeProgressBar => YouTubeTabControl.YouTubeProgressBarControl;
+        private TextBox YouTubeLogBox => YouTubeTabControl.YouTubeLogBoxControl;
+
+        // TikTok Tab Controls
+        private TextBox TikTokUrlBox => TikTokTabControl.TikTokUrlBoxControl;
+        private Border TikTokVideoInfoPanel => TikTokTabControl.TikTokVideoInfoPanelControl;
+        private TextBlock TikTokVideoTitle => TikTokTabControl.TikTokVideoTitleControl;
+        private TextBlock TikTokVideoAuthor => TikTokTabControl.TikTokVideoAuthorControl;
+        private TextBlock TikTokVideoCount => TikTokTabControl.TikTokVideoCountControl;
+        private TextBox TikTokSavePathBox => TikTokTabControl.TikTokSavePathBoxControl;
+        private ComboBox TikTokQualityCombo => TikTokTabControl.TikTokQualityComboControl;
+        private CheckBox TikTokLimitCheck => TikTokTabControl.TikTokLimitCheckControl;
+        private TextBox TikTokLimitBox => TikTokTabControl.TikTokLimitBoxControl;
+        private TextBox TikTokConcurrentBox => TikTokTabControl.TikTokConcurrentBoxControl;
+        private Border TikTokProgressPanel => TikTokTabControl.TikTokProgressPanelControl;
+        private Button TikTokCancelButton => TikTokTabControl.TikTokCancelButtonControl;
+        private ProgressBar TikTokProgressBar => TikTokTabControl.TikTokProgressBarControl;
+        private TextBlock TikTokProgressText => TikTokTabControl.TikTokProgressTextControl;
+        private TextBox TikTokLogBox => TikTokTabControl.TikTokLogBoxControl;
+
         public MainWindowPro()
         {
             InitializeComponent();
@@ -2611,13 +2647,13 @@ namespace KennDev.VideoTools
 
         private CancellationTokenSource? _tiktokCancellationTokenSource;
 
-        private void TikTokUrl_GotFocus(object sender, RoutedEventArgs e)
+        public void TikTokUrl_GotFocus(object sender, RoutedEventArgs e)
         {
             if (TikTokUrlBox.Text == "https://www.tiktok.com/@username")
                 TikTokUrlBox.Text = "";
         }
 
-        private void TikTokBrowse_Click(object sender, RoutedEventArgs e)
+        public void TikTokBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog
             {
@@ -2634,7 +2670,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TikTokParse_Click(object sender, RoutedEventArgs e)
+        public async void TikTokParse_Click(object sender, RoutedEventArgs e)
         {
             string input = TikTokUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
@@ -2829,7 +2865,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void TikTokDownload_Click(object sender, RoutedEventArgs e)
+        public async void TikTokDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = TikTokUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input) || input == "https://www.tiktok.com/@username")
@@ -3207,7 +3243,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void TikTokCancel_Click(object sender, RoutedEventArgs e)
+        public void TikTokCancel_Click(object sender, RoutedEventArgs e)
         {
             if (_tiktokCancellationTokenSource != null && !_tiktokCancellationTokenSource.IsCancellationRequested)
             {
@@ -3228,7 +3264,7 @@ namespace KennDev.VideoTools
 
         #region === YOUTUBE TAB ===
 
-        private async void YouTubeParse_Click(object sender, RoutedEventArgs e)
+        public async void YouTubeParse_Click(object sender, RoutedEventArgs e)
         {
             string input = YouTubeUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -3355,7 +3391,7 @@ namespace KennDev.VideoTools
             }
         }
 
-        private async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
+        public async void YouTubeDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = YouTubeUrlBox.Text.Trim();
             if (string.IsNullOrEmpty(input))
@@ -3559,14 +3595,14 @@ namespace KennDev.VideoTools
             }
         }
 
-        private void YouTubeCancel_Click(object sender, RoutedEventArgs e)
+        public void YouTubeCancel_Click(object sender, RoutedEventArgs e)
         {
             _youtubeCancellationTokenSource?.Cancel();
             YouTubeProgressPanel.Visibility = Visibility.Collapsed;
             AppendYouTubeLog("[✖] Đã hủy");
         }
 
-        private void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
+        public void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new VistaFolderBrowserDialog();
             if (dialog.ShowDialog() == true)
