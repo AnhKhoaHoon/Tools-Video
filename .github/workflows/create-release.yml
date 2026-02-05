@@ -1,0 +1,142 @@
+name: Create Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_type:
+        description: 'Version bump type'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch   # 1.0.0 -> 1.0.1
+          - minor   # 1.0.0 -> 1.1.0
+          - major   # 1.0.0 -> 2.0.0
+      prerelease:
+        description: 'Mark as pre-release?'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        token: ${{ secrets.GITHUB_TOKEN }}
+      
+    - name: Setup Git
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+    
+    - name: Get Current Version
+      id: get_version
+      run: |
+        # Đọc version từ csproj
+        [xml]$csproj = Get-Content "KennDev.GUI/KennDev.GUI.csproj"
+        $currentVersion = $csproj.Project.PropertyGroup.Version
+        
+        if (-not $currentVersion) {
+          $currentVersion = "1.0.0"
+        }
+        
+        echo "current_version=$currentVersion" >> $env:GITHUB_OUTPUT
+        Write-Host "Current version: $currentVersion"
+    
+    - name: Bump Version
+      id: bump_version
+      run: |
+        $current = "${{ steps.get_version.outputs.current_version }}"
+        $parts = $current.Split('.')
+        $major = [int]$parts[0]
+        $minor = [int]$parts[1]
+        $patch = [int]$parts[2]
+        
+        switch ("${{ github.event.inputs.version_type }}") {
+          "major" {
+            $major++
+            $minor = 0
+            $patch = 0
+          }
+          "minor" {
+            $minor++
+            $patch = 0
+          }
+          "patch" {
+            $patch++
+          }
+        }
+        
+        $newVersion = "$major.$minor.$patch"
+        echo "new_version=$newVersion" >> $env:GITHUB_OUTPUT
+        echo "version_tag=v$newVersion" >> $env:GITHUB_OUTPUT
+        Write-Host "New version: $newVersion" -ForegroundColor Green
+    
+    - name: Update csproj Version
+      run: |
+        $newVersion = "${{ steps.bump_version.outputs.new_version }}"
+        $csprojPath = "KennDev.GUI/KennDev.GUI.csproj"
+        
+        [xml]$csproj = Get-Content $csprojPath
+        
+        # Update Version tags
+        $propertyGroup = $csproj.Project.PropertyGroup | Where-Object { $_.Version -ne $null } | Select-Object -First 1
+        
+        if ($propertyGroup) {
+          $propertyGroup.Version = $newVersion
+          
+          # Update AssemblyVersion and FileVersion nếu có
+          if ($propertyGroup.AssemblyVersion) {
+            $propertyGroup.AssemblyVersion = "$newVersion.0"
+          }
+          if ($propertyGroup.FileVersion) {
+            $propertyGroup.FileVersion = "$newVersion.0"
+          }
+        } else {
+          # Tạo mới nếu chưa có
+          $newPropertyGroup = $csproj.CreateElement("PropertyGroup")
+          $versionNode = $csproj.CreateElement("Version")
+          $versionNode.InnerText = $newVersion
+          $newPropertyGroup.AppendChild($versionNode) | Out-Null
+          $csproj.Project.AppendChild($newPropertyGroup) | Out-Null
+        }
+        
+        $csproj.Save($csprojPath)
+        Write-Host "Updated version in $csprojPath to $newVersion" -ForegroundColor Green
+    
+    - name: Commit Version Change
+      run: |
+        $newVersion = "${{ steps.bump_version.outputs.new_version }}"
+        $versionTag = "${{ steps.bump_version.outputs.version_tag }}"
+        
+        git add KennDev.GUI/KennDev.GUI.csproj
+        git commit -m "chore: bump version to $newVersion"
+        git push origin master
+        
+        Write-Host "Committed version bump" -ForegroundColor Green
+    
+    - name: Create and Push Tag
+      run: |
+        $versionTag = "${{ steps.bump_version.outputs.version_tag }}"
+        
+        git tag -a $versionTag -m "Release $versionTag"
+        git push origin $versionTag
+        
+        Write-Host "Created and pushed tag: $versionTag" -ForegroundColor Green
+    
+    - name: Wait for Release Workflow
+      run: |
+        Write-Host "⏳ Waiting for release workflow to start..." -ForegroundColor Yellow
+        Start-Sleep -Seconds 10
+        
+        $versionTag = "${{ steps.bump_version.outputs.version_tag }}"
+        Write-Host "✅ Tag $versionTag pushed! Release workflow should start automatically." -ForegroundColor Green
+        Write-Host "🔗 Check status: https://github.com/CuongKenn/Tools-Video/actions" -ForegroundColor Cyan

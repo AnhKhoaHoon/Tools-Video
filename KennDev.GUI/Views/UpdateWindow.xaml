@@ -1,0 +1,111 @@
+<Window x:Class="KennDev.VideoTools.Views.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cập nhật phần mềm" 
+        Height="400" Width="500"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#1E1E1E">
+    
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#007ACC"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="15,8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1F9ED8"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="#404040"/>
+                    <Setter Property="Foreground" Value="#808080"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="🎉 Phiên bản mới có sẵn!" 
+                       FontSize="18" 
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center"/>
+            
+            <StackPanel Orientation="Horizontal" 
+                        HorizontalAlignment="Center" 
+                        Margin="0,10,0,0">
+                <TextBlock Text="Phiên bản hiện tại: " Opacity="0.7"/>
+                <TextBlock x:Name="CurrentVersionText" FontWeight="Bold"/>
+                <TextBlock Text=" → " Margin="10,0" Opacity="0.7"/>
+                <TextBlock Text="Phiên bản mới: " Opacity="0.7"/>
+                <TextBlock x:Name="LatestVersionText" FontWeight="Bold" Foreground="#4EC9B0"/>
+            </StackPanel>
+        </StackPanel>
+        
+        <!-- Release Notes -->
+        <GroupBox Grid.Row="2" 
+                  Header="Ghi chú phát hành"
+                  Foreground="White"
+                  BorderBrush="#404040"
+                  Margin="0,0,0,15">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ReleaseNotesText" 
+                           TextWrapping="Wrap"
+                           Padding="10"
+                           LineHeight="20"/>
+            </ScrollViewer>
+        </GroupBox>
+        
+        <!-- Progress -->
+        <StackPanel Grid.Row="3" Margin="0,0,0,15" x:Name="ProgressPanel" Visibility="Collapsed">
+            <TextBlock x:Name="ProgressText" 
+                       Text="Đang tải xuống..."
+                       Margin="0,0,0,5"/>
+            <ProgressBar x:Name="DownloadProgress" 
+                         Height="25"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="0"/>
+            <TextBlock x:Name="ProgressPercentText"
+                       Text="0%"
+                       HorizontalAlignment="Center"
+                       Margin="0,5,0,0"
+                       FontSize="11"
+                       Opacity="0.7"/>
+        </StackPanel>
+        
+        <!-- Buttons -->
+        <StackPanel Grid.Row="4" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Center"
+                    x:Name="ButtonPanel">
+            <Button Content="Cập nhật ngay" 
+                    x:Name="UpdateButton"
+                    Width="120"
+                    Margin="0,0,10,0"
+                    Click="UpdateButton_Click"/>
+            <Button Content="Bỏ qua" 
+                    x:Name="SkipButton"
+                    Width="120"
+                    Background="#404040"
+                    Click="SkipButton_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

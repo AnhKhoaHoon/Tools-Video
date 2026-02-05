@@ -8,6 +8,8 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)](https://github.com/CuongKenn/Tools-Video)
 [![.NET](https://img.shields.io/badge/.NET-9.0-purple.svg)](https://dotnet.microsoft.com/)
+[![Build](https://github.com/CuongKenn/Tools-Video/actions/workflows/ci.yml/badge.svg)](https://github.com/CuongKenn/Tools-Video/actions)
+[![Release](https://github.com/CuongKenn/Tools-Video/actions/workflows/release.yml/badge.svg)](https://github.com/CuongKenn/Tools-Video/releases)
 
 <img src="docs/banner.png" alt="Video Studio Pro Banner" width="800"/>
 
@@ -133,6 +135,16 @@
 
 ### Cài đặt nhanh
 
+**🎁 Phiên bản đóng gói (Khuyến nghị)**
+
+1. Tải phiên bản mới nhất: [**Releases**](https://github.com/CuongKenn/Tools-Video/releases/latest)
+2. Download file: `KennDev-VideoTools-vX.X.X-win-x64.zip`
+3. Giải nén và chạy `KennDev.VideoTools.exe`
+   - ✅ Không cần cài .NET Runtime
+   - ✅ Chạy được ngay - không cần setup
+
+**🔧 Build từ source**
+
 ```powershell
 # 1. Cài .NET Runtime
 winget install Microsoft.DotNet.DesktopRuntime.9
@@ -142,10 +154,10 @@ git clone https://github.com/CuongKenn/Tools-Video.git
 cd Tools-Video
 
 # 3. Build project
-dotnet build BBDown.GUI/BBDown.GUI.csproj
+dotnet build KennDev.GUI/KennDev.GUI.csproj
 
 # 4. Chạy ứng dụng
-./BBDown.GUI/bin/Debug/net9.0-windows/VideoStudioPro.exe
+dotnet run --project KennDev.GUI
 ```
 
 ### Cài đặt AI Features (Tùy chọn)
@@ -277,6 +289,30 @@ Chúng tôi luôn chào đón mọi đóng góp!
 - 📧 **Email**: cuongkenn.dev@gmail.com
 - 💬 **Facebook**: [Video Studio Pro](https://facebook.com/videostudiopro)
 - 🐛 **Bug Report**: [GitHub Issues](https://github.com/CuongKenn/Tools-Video/issues)
+
+---
+
+## 🚀 Contributing & Development
+
+### For Contributors
+
+Contributions are welcome! See our guides:
+- 📝 [Contributing Guidelines](CONTRIBUTING.md) (coming soon)
+- 🔄 [CI/CD Guide](CI_CD_GUIDE.md) - How to create releases
+- 🔐 [Auto Update Setup](QUICK_START_PRIVATE_REPO.md) - Private repo configuration
+
+### Quick Release
+
+```powershell
+# Patch release (1.0.0 → 1.0.1)
+.\release.ps1 -Type patch
+
+# Minor release (1.0.0 → 1.1.0)
+.\release.ps1 -Type minor
+
+# Major release (1.0.0 → 2.0.0)
+.\release.ps1 -Type major
+```
 
 ---
 

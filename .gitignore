@@ -374,3 +374,8 @@ debug_*.json
 /BBDown/*.mp4
 /BBDown/*.xml
 /BBDown/*.ass
+
+# Protect sensitive configuration files (GitHub tokens, etc.)
+**/appsettings.json
+**/appsettings.*.json
+!**/appsettings.Example.json

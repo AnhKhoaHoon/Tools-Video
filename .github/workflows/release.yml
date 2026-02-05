@@ -1,9 +1,15 @@
-name: Build and Release
+name: Auto Release
 
 on:
   push:
     tags:
       - 'v*' # Trigger khi push tag vd: v1.0.0, v1.1.0
+  workflow_dispatch: # Cho phép chạy thủ công
+    inputs:
+      version:
+        description: 'Release version (e.g., 1.0.2)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -15,11 +21,30 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0 # Lấy toàn bộ history để generate changelog
       
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '9.0.x'
+        
+    # Tự động tạo appsettings.json từ GitHub Secrets
+    - name: Configure appsettings.json
+      run: |
+        $config = @{
+          GitHub = @{
+            Token = "${{ secrets.GITHUB_TOKEN }}"
+            Owner = "CuongKenn"
+            RepoName = "Tools-Video"
+          }
+          Update = @{
+            CheckOnStartup = $true
+            DelaySeconds = 3
+            AutoDownload = $false
+          }
+        }
+        $config | ConvertTo-Json -Depth 10 | Out-File -FilePath "KennDev.GUI/appsettings.json" -Encoding UTF8
         
     - name: Restore dependencies
       run: dotnet restore
@@ -27,7 +52,8 @@ jobs:
     - name: Build GUI Project
       run: dotnet build KennDev.GUI/KennDev.GUI.csproj --configuration Release --no-restore
       
-    - name: Publish as Single EXE (Self-Contained)
+    # Build Single File EXE (Self-Contained) - All-in-One
+    - name: Publish Self-Contained EXE
       run: |
         dotnet publish KennDev.GUI/KennDev.GUI.csproj `
           --configuration Release `
@@ -38,39 +64,122 @@ jobs:
           /p:IncludeNativeLibrariesForSelfExtract=true `
           /p:EnableCompressionInSingleFile=true
           
-    - name: Create Archive
+    # Generate Changelog từ commits
+    - name: Generate Changelog
+      id: changelog
+      run: |
+        # Lấy tag trước đó
+        $previousTag = git describe --abbrev=0 --tags (git rev-list --tags --skip=1 --max-count=1) 2>$null
+        
+        if ($previousTag) {
+          $commits = git log "$previousTag..HEAD" --pretty=format:"- %s (%h)" --no-merges
+        } else {
+          $commits = git log --pretty=format:"- %s (%h)" --no-merges --max-count=20
+        }
+        
+        # Parse commits thành categories
+        $features = @()
+        $fixes = @()
+        $improvements = @()
+        $others = @()
+        
+        foreach ($commit in $commits) {
+          if ($commit -match "feat|feature|add|new") {
+            $features += $commit
+          } elseif ($commit -match "fix|bug|patch") {
+            $fixes += $commit
+          } elseif ($commit -match "improve|update|refactor|perf") {
+            $improvements += $commit
+          } else {
+            $others += $commit
+          }
+        }
+        
+        # Tạo changelog
+        $version = "${{ github.ref_name }}" -replace 'v', ''
+        $changelog = @"
+        # 🎉 KennDev Video Tools v$version
+        
+        ## 🚀 What's New
+        
+        ### ✨ Features
+        $(if ($features) { $features -join "`n" } else { "- No new features in this release" })
+        
+        ### 🐛 Bug Fixes
+        $(if ($fixes) { $fixes -join "`n" } else { "- No bug fixes in this release" })
+        
+        ### 🔧 Improvements
+        $(if ($improvements) { $improvements -join "`n" } else { "- No improvements in this release" })
+        
+        $(if ($others) { "### 📝 Other Changes`n" + ($others -join "`n") } else { "" })
+        
+        ---
+        
+        ## 📦 Download & Installation
+        
+        - **File**: `KennDev-VideoTools-v$version-win-x64.zip`
+        - **Size**: ~150-200 MB
+        - **Advantages**: 
+          - ✅ Không cần cài .NET Runtime
+          - ✅ Single file executable
+          - ✅ Portable - chạy được ngay
+        - **Install**: 
+          1. Tải file zip
+          2. Giải nén
+          3. Chạy `KennDev.VideoTools.exe`
+        
+        ## ⚙️ System Requirements
+        - Windows 10/11 (x64)
+        - 4GB RAM (8GB recommended)
+        - Internet connection
+        - **Không cần cài .NET Runtime** - đã tích hợp sẵn!
+        
+        ## 🎬 Features
+        - 📥 Download videos from YouTube, TikTok, Douyin, Bilibili, Facebook
+        - 🎯 Content Hunter - Find viral videos for re-upload
+        - ✂️ Video Editor with AI Tools
+        - 🎬 Auto Review - Automatically create review videos
+        - 📊 Trend Analysis
+        - 🔄 Auto Update (GitHub Releases)
+        
+        ## 🔧 Configuration
+        
+        For private repository updates, create \`appsettings.json\`:
+        \`\`\`json
+        {
+          "GitHub": {
+            "Token": "your_github_token",
+            "Owner": "CuongKenn",
+            "RepoName": "Tools-Video"
+          }
+        }
+        \`\`\`
+        
+        See [QUICK_START_PRIVATE_REPO.md](https://github.com/CuongKenn/Tools-Video/blob/master/QUICK_START_PRIVATE_REPO.md) for details.
+        
+        ## 📞 Support
+        - 🐛 Report bugs: [Issues](https://github.com/CuongKenn/Tools-Video/issues)
+        - 💬 Discussions: [Discussions](https://github.com/CuongKenn/Tools-Video/discussions)
+        
+        **Full Changelog**: https://github.com/CuongKenn/Tools-Video/compare/$previousTag...v$version
+        "@
+        
+        $changelog | Out-File -FilePath release_notes.txt -Encoding UTF8
+        echo "Generated changelog for version $version"
+        
       run: |
         $version = "${{ github.ref_name }}" -replace 'v', ''
-        Compress-Archive -Path ./publish/* -DestinationPath "KennDev-VideoTools-$version-win-x64.zip"
         
-    - name: Get Release Notes
-      id: release_notes
-      run: |
-        $version = "${{ github.ref_name }}"
-        $notes = @"
-        # KennDev Video Tools $version
+        # Create self-contained archive
+        Compress-Archive -Path ./publish/* `
+          -DestinationPath "KennDev-VideoTools-v$version-win-x64.zip" `
+          -CompressionLevel Optimal
         
-        ## 🎬 Tính năng
-        - 📥 Tải video từ YouTube, TikTok, Douyin, Bilibili, Facebook
-        - 🎯 Content Hunter - Săn video viral để re-up
-        - ✂️ Video Editor với AI Tools
-        - 🎬 Auto Review - Tự động tạo video review
-        - 📊 Phân tích xu hướng
-        
-        ## 📦 Cài đặt
-        1. Tải file zip bên dưới
-        2. Giải nén
-        3. Chạy `KennDev.VideoTools.exe`
-        
-        ## ⚙️ Yêu cầu hệ thống
-        - Windows 10/11 (x64)
-        - .NET 9.0 Runtime (đã tích hợp sẵn)
-        - Kết nối internet
-        
-        ## 🐛 Sửa lỗi & cải tiến
-        Xem chi tiết trong commit history.
-        "@
-        $notes | Out-File -FilePath release_notes.txt -Encoding UTF8
+        # Show file size
+        $file = Get-Item "KennDev-VideoTools-v$version-win-x64.zip"
+        $sizeMB = [math]::Round($file.Length / 1MB, 2)
+        Write-Host "📦 $($file.Name): $sizeMB MB" -ForegroundColor Green Write-Host "$($_.Name): $sizeMB MB"
+        }
         
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v1
@@ -79,6 +188,15 @@ jobs:
         files: |
           KennDev-VideoTools-*.zip
         draft: false
-        prerelease: false
+        prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
+        generate_release_notes: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Notify Success
+      if: success()
+      run: |
+        $version = "${{ github.ref_name }}"
+        Write-Host "✅ Release $version created successfully!" -ForegroundColor Green
+        Write-Host "🔗 View release: https://github.com/CuongKenn/Tools-Video/releases/tag/$version" -ForegroundColor Cyan
+
