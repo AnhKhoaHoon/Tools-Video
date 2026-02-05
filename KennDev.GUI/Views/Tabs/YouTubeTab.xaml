@@ -10,22 +10,22 @@
             <!-- URL Input -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="📎 Nhập URL YouTube" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
-                    <TextBlock Text="Hỗ trợ: Video đơn, Playlist, Channel" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,2,0,15"/>
-                    <Grid Margin="0,0,0,0">
+                    <TextBlock Text="📎 Nhập URL YouTube (mỗi link một dòng)" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                    <Grid Margin="0,15,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="140"/>
                         </Grid.ColumnDefinitions>
 
                         <TextBox x:Name="YouTubeUrlBox" Grid.Column="0" Style="{StaticResource ModernTextBox}"
-                                Text="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                                Text=""
                                 AcceptsReturn="True" TextWrapping="Wrap" 
                                 MinHeight="80" MaxHeight="200" VerticalScrollBarVisibility="Auto"/>
 
                         <Button Grid.Column="1" Content="🔍 Phân tích" Style="{StaticResource PrimaryButton}" 
                                 VerticalAlignment="Top" Margin="10,0,0,0" Click="YouTubeParse_Click"/>
                     </Grid>
+                    <TextBlock Text="Hỗ trợ: Video đơn, Playlist, Channel | Nhập nhiều URL, mỗi link một dòng" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 

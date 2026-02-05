@@ -3757,6 +3757,8 @@ namespace KennDev.VideoTools
                     foreach (var url in playlistUrls)
                     {
                         AppendYouTubeLog($"[Playlist] {url}");
+                        YouTubeProgressText.Text = "Đang phân tích playlist...";
+                        
                         var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
                         
                         if (!File.Exists(ytDlpPath))
@@ -3795,6 +3797,9 @@ namespace KennDev.VideoTools
                         using var proc = System.Diagnostics.Process.Start(psi);
                         if (proc != null)
                         {
+                            int playlistCompleted = 0;
+                            int playlistTotal = 0;
+                            
                             // Read output asynchronously
                             var outputTask = Task.Run(async () =>
                             {
@@ -3804,6 +3809,43 @@ namespace KennDev.VideoTools
                                     if (!string.IsNullOrEmpty(line))
                                     {
                                         Dispatcher.Invoke(() => AppendYouTubeLog(line));
+                                        
+                                        // Parse progress from yt-dlp output: "[download] Downloading item 1 of 50"
+                                        if (line.Contains("[download] Downloading item"))
+                                        {
+                                            var match = System.Text.RegularExpressions.Regex.Match(line, @"item (\d+) of (\d+)");
+                                            if (match.Success)
+                                            {
+                                                playlistCompleted = int.Parse(match.Groups[1].Value);
+                                                playlistTotal = int.Parse(match.Groups[2].Value);
+                                                Dispatcher.Invoke(() => 
+                                                {
+                                                    var progressText = singleVideoUrls.Any() 
+                                                        ? $"Playlist: {playlistCompleted}/{playlistTotal} | Còn {singleVideoUrls.Count} video đơn"
+                                                        : $"{playlistCompleted}/{playlistTotal} video";
+                                                    YouTubeProgressText.Text = progressText;
+                                                    YouTubeProgressBar.Value = (double)playlistCompleted / playlistTotal * 100;
+                                                });
+                                            }
+                                        }
+                                        // Also check for "Downloading video X of Y"
+                                        else if (line.Contains("Downloading video"))
+                                        {
+                                            var match = System.Text.RegularExpressions.Regex.Match(line, @"video (\d+) of (\d+)");
+                                            if (match.Success)
+                                            {
+                                                playlistCompleted = int.Parse(match.Groups[1].Value);
+                                                playlistTotal = int.Parse(match.Groups[2].Value);
+                                                Dispatcher.Invoke(() => 
+                                                {
+                                                    var progressText = singleVideoUrls.Any() 
+                                                        ? $"Playlist: {playlistCompleted}/{playlistTotal} | Còn {singleVideoUrls.Count} video đơn"
+                                                        : $"{playlistCompleted}/{playlistTotal} video";
+                                                    YouTubeProgressText.Text = progressText;
+                                                    YouTubeProgressBar.Value = (double)playlistCompleted / playlistTotal * 100;
+                                                });
+                                            }
+                                        }
                                     }
                                 }
                             });
@@ -3827,8 +3869,9 @@ namespace KennDev.VideoTools
                 // Handle single videos
                 if (singleVideoUrls.Any())
                 {
-                    AppendYouTubeLog($"[Video] Tải {singleVideoUrls.Count} video song song...");
-                    YouTubeProgressText.Text = $"0/{singleVideoUrls.Count} video";
+                    AppendYouTubeLog($"[Video] Tải {singleVideoUrls.Count} video đơn...");
+                    YouTubeProgressText.Text = $"0/{singleVideoUrls.Count} video đơn";
+                    YouTubeProgressBar.Value = 0;
                     
                     var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
                     if (!File.Exists(ytDlpPath))
