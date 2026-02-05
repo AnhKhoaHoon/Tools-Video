@@ -1,9 +1,7 @@
 using System.Threading.Tasks;
 using System.Windows;
 using KennDev.VideoTools.Core;
-using KennDev.VideoTools.Services;
 using KennDev.VideoTools.Util;
-using KennDev.VideoTools.Views;
 
 namespace KennDev.VideoTools
 {
@@ -15,9 +13,6 @@ namespace KennDev.VideoTools
 
             // Khởi tạo MVVM infrastructure (DI Container, Services, ViewModels)
             Bootstrapper.Initialize();
-
-            // Check for updates (non-blocking)
-            _ = CheckForUpdatesAsync();
 
             // Auto-check và install tools khi khởi động
             await EnsureToolsInstalledAsync();
@@ -41,32 +36,6 @@ namespace KennDev.VideoTools
             catch
             {
                 // Ignore errors - app vẫn có thể chạy được một phần
-            }
-        }
-
-        private async Task CheckForUpdatesAsync()
-        {
-            try
-            {
-                // Đợi một chút để app khởi động hoàn toàn
-                await Task.Delay(3000);
-
-                var updateService = new UpdateService();
-                var updateInfo = await updateService.CheckForUpdatesAsync();
-
-                if (updateInfo != null)
-                {
-                    // Có update mới, hiển thị dialog
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        var updateWindow = new UpdateWindow(updateService, updateInfo);
-                        updateWindow.ShowDialog();
-                    });
-                }
-            }
-            catch
-            {
-                // Ignore errors - update check không nên làm crash app
             }
         }
     }
