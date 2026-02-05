@@ -167,6 +167,7 @@ jobs:
         $changelog | Out-File -FilePath release_notes.txt -Encoding UTF8
         echo "Generated changelog for version $version"
         
+    - name: Create Archive
       run: |
         $version = "${{ github.ref_name }}" -replace 'v', ''
         
@@ -178,8 +179,7 @@ jobs:
         # Show file size
         $file = Get-Item "KennDev-VideoTools-v$version-win-x64.zip"
         $sizeMB = [math]::Round($file.Length / 1MB, 2)
-        Write-Host "📦 $($file.Name): $sizeMB MB" -ForegroundColor Green Write-Host "$($_.Name): $sizeMB MB"
-        }
+        Write-Host "📦 $($file.Name): $sizeMB MB" -ForegroundColor Green
         
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v1
