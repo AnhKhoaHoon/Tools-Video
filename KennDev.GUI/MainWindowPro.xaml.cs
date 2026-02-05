@@ -93,7 +93,6 @@ namespace KennDev.VideoTools
         private TextBlock BiliVideoDate => BilibiliTabControl.BiliVideoDateControl;
         private TextBlock BiliVideoDuration => BilibiliTabControl.BiliVideoDurationControl;
         private TextBlock BiliVideoPages => BilibiliTabControl.BiliVideoPagesControl;
-        private TextBox BiliSavePathBox => BilibiliTabControl.BiliSavePathBoxControl;
         private TextBox BiliCustomNameBox => BilibiliTabControl.BiliCustomNameBoxControl;
         private ComboBox BiliQualityCombo => BilibiliTabControl.BiliQualityComboControl;
         private RadioButton BiliModeAll => BilibiliTabControl.BiliModeAllControl;
@@ -121,7 +120,6 @@ namespace KennDev.VideoTools
         private CheckBox YouTubeSubtitlesCheck => YouTubeTabControl.YouTubeSubtitlesCheckControl;
         private CheckBox YouTubeThumbnailCheck => YouTubeTabControl.YouTubeThumbnailCheckControl;
         private CheckBox YouTubeMetadataCheck => YouTubeTabControl.YouTubeMetadataCheckControl;
-        private TextBox YouTubeSavePathBox => YouTubeTabControl.YouTubeSavePathBoxControl;
         private Border YouTubeProgressPanel => YouTubeTabControl.YouTubeProgressPanelControl;
         private TextBlock YouTubeProgressText => YouTubeTabControl.YouTubeProgressTextControl;
         private Button YouTubeCancelButton => YouTubeTabControl.YouTubeCancelButtonControl;
@@ -134,7 +132,6 @@ namespace KennDev.VideoTools
         private TextBlock TikTokVideoTitle => TikTokTabControl.TikTokVideoTitleControl;
         private TextBlock TikTokVideoAuthor => TikTokTabControl.TikTokVideoAuthorControl;
         private TextBlock TikTokVideoCount => TikTokTabControl.TikTokVideoCountControl;
-        private TextBox TikTokSavePathBox => TikTokTabControl.TikTokSavePathBoxControl;
         private ComboBox TikTokQualityCombo => TikTokTabControl.TikTokQualityComboControl;
         private CheckBox TikTokLimitCheck => TikTokTabControl.TikTokLimitCheckControl;
         private TextBox TikTokLimitBox => TikTokTabControl.TikTokLimitBoxControl;
@@ -162,7 +159,6 @@ namespace KennDev.VideoTools
         private TextBlock PlatformName => DownloadTabControl.PlatformNameControl;
         private ComboBox PlatformCombo => DownloadTabControl.PlatformComboControl;
         private ComboBox QualityCombo => DownloadTabControl.QualityComboControl;
-        private TextBox OutputPathTextBox => DownloadTabControl.OutputPathTextBoxControl;
         private TextBox ConcurrentDownloadsBox => DownloadTabControl.ConcurrentDownloadsBoxControl;
         private TextBlock QueueCountText => DownloadTabControl.QueueCountTextControl;
         private ListBox DownloadQueueList => DownloadTabControl.DownloadQueueListControl;
@@ -231,7 +227,14 @@ namespace KennDev.VideoTools
 
             // Thiết lập base path
             _basePath = AppDomain.CurrentDomain.BaseDirectory;
-            _outputPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "VideoStudioPro");
+            
+            // Sync _outputPath với ViewModel.OutputPath
+            _outputPath = ViewModel.OutputPath;
+            if (string.IsNullOrEmpty(_outputPath))
+            {
+                _outputPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "VideoStudioPro");
+                ViewModel.OutputPath = _outputPath;
+            }
             Directory.CreateDirectory(_outputPath);
 
             // Khởi tạo services
@@ -290,7 +293,6 @@ namespace KennDev.VideoTools
             DownloadQueueList.ItemsSource = DownloadQueue;
             SceneResultList.ItemsSource = SceneResults;
             HuntedVideosList.ItemsSource = HuntedVideos;
-            OutputPathTextBox.Text = _outputPath;
 
             // Initialize WebView2
             InitializeWebView2Async();
@@ -1396,16 +1398,6 @@ namespace KennDev.VideoTools
             }
         }
 
-        public void BrowseOutput_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new VistaFolderBrowserDialog();
-            if (dialog.ShowDialog() == true)
-            {
-                _outputPath = dialog.SelectedPath;
-                OutputPathTextBox.Text = _outputPath;
-            }
-        }
-
         public async void Download_Click(object sender, RoutedEventArgs e)
         {
             var input = UrlTextBox.Text.Trim();
@@ -2436,7 +2428,210 @@ namespace KennDev.VideoTools
 
         private void OpenSettings_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("Cài đặt sẽ được cập nhật trong phiên bản tiếp theo!", "Thông báo");
+            // Tạo Settings Window
+            var settingsWindow = new Window
+            {
+                Title = "⚙️ Cài đặt",
+                Width = 600,
+                Height = 400,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(13, 13, 21)),
+                ResizeMode = ResizeMode.NoResize
+            };
+
+            var mainGrid = new Grid { Margin = new Thickness(20) };
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Header
+            var headerText = new TextBlock
+            {
+                Text = "⚙️ Cài đặt ứng dụng",
+                FontSize = 20,
+                FontWeight = FontWeights.Bold,
+                Foreground = System.Windows.Media.Brushes.White,
+                Margin = new Thickness(0, 0, 0, 20)
+            };
+            Grid.SetRow(headerText, 0);
+            mainGrid.Children.Add(headerText);
+
+            // Content
+            var contentStack = new StackPanel { Margin = new Thickness(0) };
+            Grid.SetRow(contentStack, 1);
+
+            // Output Path Setting
+            var outputPathLabel = new TextBlock
+            {
+                Text = "📁 Thư mục lưu file (mặc định)",
+                FontSize = 14,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = System.Windows.Media.Brushes.White,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            contentStack.Children.Add(outputPathLabel);
+
+            var outputPathDesc = new TextBlock
+            {
+                Text = "Tất cả video tải xuống sẽ được lưu vào thư mục này (theo từng nền tảng: Bilibili/, YouTube/, TikTok/)",
+                FontSize = 11,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(139, 139, 167)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            contentStack.Children.Add(outputPathDesc);
+
+            var pathGrid = new Grid();
+            pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var outputPathBox = new TextBox
+            {
+                Text = ViewModel.OutputPath,
+                IsReadOnly = true,
+                Padding = new Thickness(12, 10, 12, 10),
+                FontSize = 13,
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(18, 18, 26)),
+                Foreground = System.Windows.Media.Brushes.White,
+                BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(45, 45, 68)),
+                BorderThickness = new Thickness(1)
+            };
+            Grid.SetColumn(outputPathBox, 0);
+            pathGrid.Children.Add(outputPathBox);
+
+            var browseButton = new Button
+            {
+                Content = "📁 Chọn thư mục",
+                Padding = new Thickness(16, 10, 16, 10),
+                Margin = new Thickness(10, 0, 0, 0),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 114, 153)),
+                Foreground = System.Windows.Media.Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            Grid.SetColumn(browseButton, 1);
+            pathGrid.Children.Add(browseButton);
+
+            browseButton.Click += (s, args) =>
+            {
+                var dialog = new VistaFolderBrowserDialog
+                {
+                    Description = "Chọn thư mục lưu video",
+                    UseDescriptionForTitle = true,
+                    SelectedPath = ViewModel.OutputPath
+                };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    outputPathBox.Text = dialog.SelectedPath;
+                }
+            };
+
+            contentStack.Children.Add(pathGrid);
+
+            // Open folder button
+            var openFolderButton = new Button
+            {
+                Content = "📂 Mở thư mục lưu",
+                Padding = new Thickness(12, 8, 12, 8),
+                Margin = new Thickness(0, 10, 0, 0),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 212, 170)),
+                Foreground = System.Windows.Media.Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            openFolderButton.Click += (s, args) =>
+            {
+                try
+                {
+                    if (Directory.Exists(ViewModel.OutputPath))
+                    {
+                        System.Diagnostics.Process.Start("explorer.exe", ViewModel.OutputPath);
+                    }
+                    else
+                    {
+                        MessageBox.Show("Thư mục không tồn tại!", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Không thể mở thư mục: {ex.Message}", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            };
+            contentStack.Children.Add(openFolderButton);
+
+            // Info about current path
+            var currentPathInfo = new TextBlock
+            {
+                Text = $"📊 Thư mục hiện tại: {ViewModel.OutputPath}",
+                FontSize = 11,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(139, 139, 167)),
+                Margin = new Thickness(0, 10, 0, 0)
+            };
+            contentStack.Children.Add(currentPathInfo);
+
+            mainGrid.Children.Add(contentStack);
+
+            // Buttons
+            var buttonStack = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 20, 0, 0)
+            };
+            Grid.SetRow(buttonStack, 2);
+
+            var cancelButton = new Button
+            {
+                Content = "Hủy",
+                Padding = new Thickness(20, 10, 20, 10),
+                Background = System.Windows.Media.Brushes.Transparent,
+                Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 114, 153)),
+                BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 114, 153)),
+                BorderThickness = new Thickness(1),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            cancelButton.Click += (s, args) => settingsWindow.Close();
+            buttonStack.Children.Add(cancelButton);
+
+            var saveButton = new Button
+            {
+                Content = "💾 Lưu",
+                Padding = new Thickness(20, 10, 20, 10),
+                Margin = new Thickness(10, 0, 0, 0),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 114, 153)),
+                Foreground = System.Windows.Media.Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            saveButton.Click += (s, args) =>
+            {
+                var newPath = outputPathBox.Text;
+                if (!string.IsNullOrEmpty(newPath) && Directory.Exists(newPath))
+                {
+                    ViewModel.OutputPath = newPath;
+                    _outputPath = newPath;
+                    Directory.CreateDirectory(newPath);
+                    
+                    MessageBox.Show("Đã lưu cài đặt thành công!", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                    settingsWindow.Close();
+                }
+                else
+                {
+                    MessageBox.Show("Thư mục không tồn tại! Vui lòng chọn thư mục hợp lệ.", "Lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            };
+            buttonStack.Children.Add(saveButton);
+
+            mainGrid.Children.Add(buttonStack);
+            settingsWindow.Content = mainGrid;
+            settingsWindow.ShowDialog();
         }
 
         private void LogToConsole(string message)
@@ -2549,23 +2744,6 @@ namespace KennDev.VideoTools
             }
         }
 
-        public void BiliBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new VistaFolderBrowserDialog
-            {
-                Description = "Chọn thư mục lưu video",
-                UseDescriptionForTitle = true
-            };
-            
-            if (!string.IsNullOrEmpty(BiliSavePathBox.Text) && Directory.Exists(BiliSavePathBox.Text))
-                dialog.SelectedPath = BiliSavePathBox.Text;
-
-            if (dialog.ShowDialog() == true)
-            {
-                BiliSavePathBox.Text = dialog.SelectedPath;
-            }
-        }
-
         public async void BiliDownload_Click(object sender, RoutedEventArgs e)
         {
             string input = BiliUrlBox.Text.Trim();
@@ -2653,12 +2831,9 @@ namespace KennDev.VideoTools
                     UseIntlApi = BiliIntlApiCheck.IsChecked == true
                 };
 
-                string savePath = BiliSavePathBox.Text.Trim();
-                if (string.IsNullOrEmpty(savePath))
-                {
-                    savePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Bilibili");
-                    Directory.CreateDirectory(savePath);
-                }
+                // Sử dụng output path từ settings
+                string savePath = Path.Combine(ViewModel.OutputPath, "Bilibili");
+                Directory.CreateDirectory(savePath);
 
                 // Download multiple URLs
                 int successCount = 0;
@@ -2789,23 +2964,6 @@ namespace KennDev.VideoTools
         {
             if (TikTokUrlBox.Text == "https://www.tiktok.com/@username")
                 TikTokUrlBox.Text = "";
-        }
-
-        public void TikTokBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new VistaFolderBrowserDialog
-            {
-                Description = "Chọn thư mục lưu video",
-                UseDescriptionForTitle = true
-            };
-            
-            if (!string.IsNullOrEmpty(TikTokSavePathBox.Text) && Directory.Exists(TikTokSavePathBox.Text))
-                dialog.SelectedPath = TikTokSavePathBox.Text;
-
-            if (dialog.ShowDialog() == true)
-            {
-                TikTokSavePathBox.Text = dialog.SelectedPath;
-            }
         }
 
         public async void TikTokParse_Click(object sender, RoutedEventArgs e)
@@ -3039,9 +3197,7 @@ namespace KennDev.VideoTools
 
                 var options = new DownloadOptions
                 {
-                    OutputPath = string.IsNullOrEmpty(TikTokSavePathBox.Text) 
-                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "TikTok")
-                        : TikTokSavePathBox.Text,
+                    OutputPath = Path.Combine(ViewModel.OutputPath, "TikTok"),
                     Quality = quality,
                     DownloadSubtitles = true,
                     DownloadThumbnail = true
@@ -3568,9 +3724,7 @@ namespace KennDev.VideoTools
 
                 var options = new DownloadOptions
                 {
-                    OutputPath = string.IsNullOrEmpty(YouTubeSavePathBox.Text) 
-                        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "YouTube")
-                        : YouTubeSavePathBox.Text,
+                    OutputPath = Path.Combine(ViewModel.OutputPath, "YouTube"),
                     Quality = quality,
                     DownloadSubtitles = YouTubeSubtitlesCheck.IsChecked == true,
                     DownloadThumbnail = YouTubeThumbnailCheck.IsChecked == true
@@ -3605,19 +3759,28 @@ namespace KennDev.VideoTools
                         AppendYouTubeLog($"[Playlist] {url}");
                         var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
                         
+                        if (!File.Exists(ytDlpPath))
+                        {
+                            AppendYouTubeLog("[Tải] Đang tải yt-dlp...");
+                            await EnsureYtDlpExists(ytDlpPath);
+                        }
+                        
                         var qualityArg = quality switch
                         {
+                            VideoQuality.Best => "",  // No format selection = best available with auto merge
                             VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
                             VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
                             VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
                             VideoQuality.AudioOnly => "-f bestaudio",
-                            _ => "-f best"
+                            _ => ""  // Default to best
                         };
 
-                        var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
+                        var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\" --ignore-errors" : "";
                         var limitArg = !string.IsNullOrEmpty(YouTubeLimitBox.Text) ? $"--max-downloads {YouTubeLimitBox.Text}" : "";
                         
-                        var args = $"{qualityArg} {subsArg} {limitArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                        var args = $"{qualityArg} {subsArg} {limitArg} --no-warnings -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                        
+                        AppendYouTubeLog($"[Command] yt-dlp {args}");
                         
                         var psi = new System.Diagnostics.ProcessStartInfo
                         {
@@ -3625,14 +3788,38 @@ namespace KennDev.VideoTools
                             Arguments = args,
                             UseShellExecute = false,
                             RedirectStandardOutput = true,
+                            RedirectStandardError = true,
                             CreateNoWindow = true
                         };
 
                         using var proc = System.Diagnostics.Process.Start(psi);
                         if (proc != null)
                         {
+                            // Read output asynchronously
+                            var outputTask = Task.Run(async () =>
+                            {
+                                while (!proc.StandardOutput.EndOfStream)
+                                {
+                                    var line = await proc.StandardOutput.ReadLineAsync();
+                                    if (!string.IsNullOrEmpty(line))
+                                    {
+                                        Dispatcher.Invoke(() => AppendYouTubeLog(line));
+                                    }
+                                }
+                            });
+
                             await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
-                            AppendYouTubeLog($"[✓] Playlist hoàn tất");
+                            await outputTask;
+                            
+                            if (proc.ExitCode == 0)
+                            {
+                                AppendYouTubeLog($"[✓] Playlist hoàn tất");
+                            }
+                            else
+                            {
+                                var error = await proc.StandardError.ReadToEndAsync();
+                                AppendYouTubeLog($"[✗] Lỗi: {error}");
+                            }
                         }
                     }
                 }
@@ -3643,6 +3830,13 @@ namespace KennDev.VideoTools
                     AppendYouTubeLog($"[Video] Tải {singleVideoUrls.Count} video song song...");
                     YouTubeProgressText.Text = $"0/{singleVideoUrls.Count} video";
                     
+                    var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
+                    if (!File.Exists(ytDlpPath))
+                    {
+                        AppendYouTubeLog("[Tải] Đang tải yt-dlp...");
+                        await EnsureYtDlpExists(ytDlpPath);
+                    }
+                    
                     var semaphore = new System.Threading.SemaphoreSlim(maxConcurrent);
                     var lockObj = new object();
                     
@@ -3651,32 +3845,49 @@ namespace KennDev.VideoTools
                         await semaphore.WaitAsync(_youtubeCancellationTokenSource.Token);
                         try
                         {
-                            var ytDlpPath = Path.Combine(_basePath, "tools", "yt-dlp.exe");
-                            
                             var qualityArg = quality switch
                             {
+                                VideoQuality.Best => "",  // No format selection = best available with auto merge
                                 VideoQuality.HD1080 => "-f \"bestvideo[height<=1080]+bestaudio/best[height<=1080]\"",
                                 VideoQuality.HD720 => "-f \"bestvideo[height<=720]+bestaudio/best[height<=720]\"",
                                 VideoQuality.SD480 => "-f \"bestvideo[height<=480]+bestaudio/best[height<=480]\"",
                                 VideoQuality.AudioOnly => "-f bestaudio",
-                                _ => "-f best"
+                                _ => ""  // Default to best
                             };
 
-                            var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\"" : "";
-                            var args = $"{qualityArg} {subsArg} -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                            var subsArg = YouTubeSubtitlesCheck.IsChecked == true ? "--write-auto-subs --sub-langs \"vi,en\" --ignore-errors" : "";
+                            var args = $"{qualityArg} {subsArg} --no-warnings -o \"{options.OutputPath}\\%(title)s.%(ext)s\" \"{url}\"";
+                            
+                            Dispatcher.Invoke(() => AppendYouTubeLog($"[Tải] {url}"));
                             
                             var psi = new System.Diagnostics.ProcessStartInfo
                             {
                                 FileName = ytDlpPath,
                                 Arguments = args,
                                 UseShellExecute = false,
+                                RedirectStandardOutput = true,
+                                RedirectStandardError = true,
                                 CreateNoWindow = true
                             };
 
                             using var proc = System.Diagnostics.Process.Start(psi);
                             if (proc != null)
                             {
+                                // Read output asynchronously
+                                var outputTask = Task.Run(async () =>
+                                {
+                                    while (!proc.StandardOutput.EndOfStream)
+                                    {
+                                        var line = await proc.StandardOutput.ReadLineAsync();
+                                        if (!string.IsNullOrEmpty(line) && (line.Contains("Downloading") || line.Contains("100%") || line.Contains("error")))
+                                        {
+                                            Dispatcher.Invoke(() => AppendYouTubeLog(line));
+                                        }
+                                    }
+                                });
+
                                 await proc.WaitForExitAsync(_youtubeCancellationTokenSource.Token);
+                                await outputTask;
                                 
                                 if (proc.ExitCode == 0)
                                 {
@@ -3691,6 +3902,11 @@ namespace KennDev.VideoTools
                                             AppendYouTubeLog($"[✓] {completedCount}/{singleVideoUrls.Count}");
                                         });
                                     }
+                                }
+                                else
+                                {
+                                    var error = await proc.StandardError.ReadToEndAsync();
+                                    Dispatcher.Invoke(() => AppendYouTubeLog($"[✗] Lỗi: {error}"));
                                 }
                             }
                         }
@@ -3738,15 +3954,6 @@ namespace KennDev.VideoTools
             _youtubeCancellationTokenSource?.Cancel();
             YouTubeProgressPanel.Visibility = Visibility.Collapsed;
             AppendYouTubeLog("[✖] Đã hủy");
-        }
-
-        public void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new VistaFolderBrowserDialog();
-            if (dialog.ShowDialog() == true)
-            {
-                YouTubeSavePathBox.Text = dialog.SelectedPath;
-            }
         }
 
         private void AppendYouTubeLog(string message)

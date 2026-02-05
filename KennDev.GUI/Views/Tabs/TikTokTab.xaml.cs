@@ -11,7 +11,6 @@ namespace KennDev.GUI.Views.Tabs
         public TextBlock TikTokVideoTitleControl => TikTokVideoTitle;
         public TextBlock TikTokVideoAuthorControl => TikTokVideoAuthor;
         public TextBlock TikTokVideoCountControl => TikTokVideoCount;
-        public TextBox TikTokSavePathBoxControl => TikTokSavePathBox;
         public ComboBox TikTokQualityComboControl => TikTokQualityCombo;
         public CheckBox TikTokLimitCheckControl => TikTokLimitCheck;
         public TextBox TikTokLimitBoxControl => TikTokLimitBox;
@@ -37,12 +36,6 @@ namespace KennDev.GUI.Views.Tabs
         {
             var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
             mainWindow?.TikTokParse_Click(sender, e);
-        }
-
-        private void TikTokBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
-            mainWindow?.TikTokBrowse_Click(sender, e);
         }
 
         private void TikTokDownload_Click(object sender, RoutedEventArgs e)

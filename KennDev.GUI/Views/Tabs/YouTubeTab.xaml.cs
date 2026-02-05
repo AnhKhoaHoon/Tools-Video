@@ -17,7 +17,6 @@ namespace KennDev.GUI.Views.Tabs
         public CheckBox YouTubeSubtitlesCheckControl => YouTubeSubtitlesCheck;
         public CheckBox YouTubeThumbnailCheckControl => YouTubeThumbnailCheck;
         public CheckBox YouTubeMetadataCheckControl => YouTubeMetadataCheck;
-        public TextBox YouTubeSavePathBoxControl => YouTubeSavePathBox;
         public Border YouTubeProgressPanelControl => YouTubeProgressPanel;
         public TextBlock YouTubeProgressTextControl => YouTubeProgressText;
         public Button YouTubeCancelButtonControl => YouTubeCancelButton;
@@ -33,12 +32,6 @@ namespace KennDev.GUI.Views.Tabs
         {
             var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
             mainWindow?.YouTubeParse_Click(sender, e);
-        }
-
-        private void YouTubeBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
-            mainWindow?.YouTubeBrowse_Click(sender, e);
         }
 
         private void YouTubeDownload_Click(object sender, RoutedEventArgs e)

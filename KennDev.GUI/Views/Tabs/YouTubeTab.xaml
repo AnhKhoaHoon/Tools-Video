@@ -86,19 +86,6 @@
                         <CheckBox x:Name="YouTubeMetadataCheck" Content="📄 Nhúng metadata" Style="{StaticResource ModernCheckBox}" IsChecked="True" Margin="0,4,0,0"/>
                     </StackPanel>
 
-                    <!-- Save Path -->
-                    <TextBlock Text="Thư mục lưu" Foreground="{StaticResource TextSecondary}" FontSize="11" Margin="0,15,0,4"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="YouTubeSavePathBox" Grid.Column="0" Style="{StaticResource ModernTextBox}" 
-                                Text="" ToolTip="Để trống = Downloads/YouTube"/>
-                        <Button Grid.Column="1" Content="📁" Style="{StaticResource SecondaryButton}" 
-                                Width="40" Margin="8,0,0,0" Click="YouTubeBrowse_Click"/>
-                    </Grid>
-
                     <!-- Download Button -->
                     <Button Content="⬇️ TẢI NGAY" Style="{StaticResource PrimaryButton}" 
                             Margin="0,20,0,0" Height="45" FontSize="14" Click="YouTubeDownload_Click"/>

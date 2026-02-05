@@ -17,7 +17,6 @@ namespace KennDev.GUI.Views.Tabs
         public TextBlock PlatformNameControl => PlatformName;
         public ComboBox PlatformComboControl => PlatformCombo;
         public ComboBox QualityComboControl => QualityCombo;
-        public TextBox OutputPathTextBoxControl => OutputPathTextBox;
         public TextBox ConcurrentDownloadsBoxControl => ConcurrentDownloadsBox;
         public TextBlock QueueCountTextControl => QueueCountText;
         public ListBox DownloadQueueListControl => DownloadQueueList;
@@ -33,12 +32,6 @@ namespace KennDev.GUI.Views.Tabs
         {
             var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
             mainWindow?.PlatformCombo_SelectionChanged(sender, e);
-        }
-
-        private void BrowseOutput_Click(object sender, RoutedEventArgs e)
-        {
-            var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
-            mainWindow?.BrowseOutput_Click(sender, e);
         }
 
         private void Download_Click(object sender, RoutedEventArgs e)

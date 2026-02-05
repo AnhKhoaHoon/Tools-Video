@@ -14,7 +14,6 @@ namespace KennDev.GUI.Views.Tabs
         public TextBlock BiliVideoDateControl => BiliVideoDate;
         public TextBlock BiliVideoDurationControl => BiliVideoDuration;
         public TextBlock BiliVideoPagesControl => BiliVideoPages;
-        public TextBox BiliSavePathBoxControl => BiliSavePathBox;
         public TextBox BiliCustomNameBoxControl => BiliCustomNameBox;
         public ComboBox BiliQualityComboControl => BiliQualityCombo;
         public RadioButton BiliModeAllControl => BiliModeAll;
@@ -46,12 +45,6 @@ namespace KennDev.GUI.Views.Tabs
         {
             var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
             mainWindow?.BiliParse_Click(sender, e);
-        }
-
-        private void BiliBrowse_Click(object sender, RoutedEventArgs e)
-        {
-            var mainWindow = Window.GetWindow(this) as KennDev.VideoTools.MainWindowPro;
-            mainWindow?.BiliBrowse_Click(sender, e);
         }
 
         private void BiliDownload_Click(object sender, RoutedEventArgs e)
