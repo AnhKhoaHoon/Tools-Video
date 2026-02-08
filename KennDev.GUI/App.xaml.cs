@@ -34,6 +34,10 @@ namespace KennDev.VideoTools
 
             // Auto-check và install tools khi khởi động
             await EnsureToolsInstalledAsync();
+
+            // Start Main Window
+            var mainWindow = new MainWindowPro();
+            mainWindow.Show();
         }
 
         protected override void OnExit(ExitEventArgs e)

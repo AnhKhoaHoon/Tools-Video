@@ -1,7 +1,6 @@
 <Application x:Class="KennDev.VideoTools.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindowPro.xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <!-- Màu sắc chính -->
         <Color x:Key="PrimaryColor">#FB7299</Color>
