@@ -2,6 +2,10 @@ using System.Threading.Tasks;
 using System.Windows;
 using KennDev.VideoTools.Core;
 using KennDev.VideoTools.Util;
+using KennDev.VideoTools.Interfaces;
+using KennDev.VideoTools.Views;
+using KennDev.VideoTools.Core.DI;
+using KennDev.VideoTools.ViewModels;
 
 namespace KennDev.VideoTools
 {
@@ -13,6 +17,20 @@ namespace KennDev.VideoTools
 
             // Khởi tạo MVVM infrastructure (DI Container, Services, ViewModels)
             Bootstrapper.Initialize();
+
+            // License Check
+            var licenseService = ServiceLocator.Current.Resolve<ILicenseService>();
+            if (!await licenseService.IsLicenseSavedAndValidAsync())
+            {
+                var licenseVM = ServiceLocator.Current.Resolve<LicenseViewModel>();
+                var licenseWindow = new LicenseWindow(licenseVM);
+                
+                if (licenseWindow.ShowDialog() != true)
+                {
+                    Shutdown();
+                    return;
+                }
+            }
 
             // Auto-check và install tools khi khởi động
             await EnsureToolsInstalledAsync();

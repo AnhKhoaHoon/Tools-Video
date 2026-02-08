@@ -84,10 +84,16 @@ namespace KennDev.VideoTools.Core
             // Translation
             container.RegisterLazySingleton<ITranslationService>(() => 
                 new TranslationServiceAdapter(new TranslationService()));
+
+            // License Service
+            container.RegisterLazySingleton<ILicenseService>(() => new LicenseService());
         }
 
         private static void RegisterViewModels(ServiceLocator container)
         {
+            // License ViewModel
+            container.Register(() => new LicenseViewModel((ILicenseService)container.Resolve<ILicenseService>()));
+
             // Main ViewModel
             container.Register(() => new MainViewModel());
 
