@@ -6,8 +6,8 @@
 
 [![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/CuongKenn/Tools-Video)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)](https://github.com/CuongKenn/Tools-Video)
-[![.NET](https://img.shields.io/badge/.NET-9.0-purple.svg)](https://dotnet.microsoft.com/)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey.svg)](https://github.com/CuongKenn/Tools-Video)
+[![.NET](https://img.shields.io/badge/.NET-9%20%7C%2010-purple.svg)](https://dotnet.microsoft.com/)
 [![Build](https://github.com/CuongKenn/Tools-Video/actions/workflows/ci.yml/badge.svg)](https://github.com/CuongKenn/Tools-Video/actions)
 [![Release](https://github.com/CuongKenn/Tools-Video/actions/workflows/release.yml/badge.svg)](https://github.com/CuongKenn/Tools-Video/releases)
 
@@ -123,7 +123,69 @@
 
 ## 📦 Cài đặt
 
-### Yêu cầu hệ thống
+### macOS 14 trở lên
+
+Nếu đã build, mở **KennDev Video Tools.app** trong thư mục dự án. Mặc định ứng dụng lưu kết quả vào `~/Movies/KennDev`. Chọn **Đổi thư mục…** ở cuối thanh bên để đổi nơi lưu.
+
+Để build trên máy mới, cài Xcode Command Line Tools (`xcode-select --install`) và các công cụ bên dưới. Chạy các lệnh sau trong thư mục `Tools-Video` với Homebrew.
+
+```bash
+brew install uv ffmpeg protobuf node
+./build-mac.command
+open "KennDev Video Tools.app"
+```
+
+[build-mac.command](build-mac.command) tạo ứng dụng SwiftUI và chuẩn bị .NET 10, Python 3.11, yt-dlp cùng các thư viện AI trong `KennDev.Mac/.runtime`. Giữ thư mục dự án tại vị trí đã build. Sau khi chuyển dự án sang đường dẫn mới, chạy lại script tại đó. Bản dựng dùng chữ ký cục bộ.
+
+- **Tải video** nhận mỗi liên kết một dòng. Các mục YouTube, TikTok và Bilibili có thư mục con riêng. Mục **Săn video** dùng Google Chrome cho TikTok và Douyin. Nếu trang yêu cầu xác minh, dùng liên kết tìm trực tiếp rồi dán URL video vào mục tải.
+- Trang tập phim `phimmoiz.cfd/<tên-phim>/tap-<số>` được hỗ trợ khi trang cung cấp nguồn HLS công khai khớp với tập. Dùng **Xem thông tin** để kiểm tra tập trước khi tải. Chọn **Tốt nhất** nếu nguồn chỉ có một độ phân giải. Auto Review dùng cùng cách đọc liên kết.
+- Nếu trang trả lỗi 403, hãy mở đúng tập trong trình duyệt, nhấn **⌘S** và lưu dạng HTML. Trong **Tải video**, dán riêng URL tập đó, chọn tệp HTML đã lưu rồi bấm **Tải ngay**. Cách này cần trang HTML còn chứa dữ liệu nguồn phát công khai. Nếu tải thành công, chọn MP4 đã tải trong Auto Review.
+- **Chỉnh sửa video** lưu thành tệp mới. Chọn **Dùng bản vừa xuất để chỉnh tiếp** để kết hợp nhiều thao tác.
+- Trên macOS, app chuẩn hóa nhãn HEVC của MP4 mới tải để QuickTime đọc được. Khi bấm **Mở** cho MP4 cũ cần đổi nhãn, app lưu một bản `- QuickTime.mp4` cạnh tệp gốc. Bilibili báo rõ nếu chọn **Tất cả** mà tệp tải về chỉ có hình.
+- **Auto Review** có chế độ dựng theo thời lượng và **Cắt highlight nhanh**. Mỗi mô hình Whisper cần Internet để tải lần đầu.
+- **Xu hướng** dùng kết quả tìm kiếm theo từ khóa hoặc hashtag. **Phân tích kênh** sử dụng các video công khai đọc được.
+
+Chạy `./KennDev.Mac/.runtime/cli/KennDev.CLI --help` để xem các lệnh Bilibili trong Terminal.
+
+#### Tạo video review trên Mac
+
+1. Mở **Auto Review → Review theo thời lượng**. Chọn một hoặc nhiều phim, hoặc dán mỗi URL một dòng. Với một phim, có thể chọn SRT tiếng gốc để bỏ qua Whisper. URL được tải về trước khi phân tích.
+2. Chọn số phút (mặc định 18). Bản dựng dài tối đa bằng phim nguồn. Ứng dụng chia đều các khoảng theo diễn biến phim, ưu tiên cảnh có thoại, chuyển động và hạn chế lặp. Chế độ **Trên Mac** giữ nội dung thoại gốc. Muốn có lời kể mới bằng tiếng Việt, chọn **Codex · ChatGPT** (mặc định khi chưa có cấu hình), **Claude Code** hoặc tác vụ Batch.
+3. Bật lồng tiếng nếu muốn. Giọng Linh chạy tại máy, có biến thể trầm và sáng. Edge TTS gửi lời đọc tới dịch vụ bên ngoài. Nếu Edge ngắt kết nối, chuyển sang Linh và kiểm tra cả hai giọng trong phần phân vai. Trong chế độ Gemini, có thêm [giọng đọc Gemini](https://ai.google.dev/gemini-api/docs/speech-generation). Các giọng này gửi từng câu lên mạng và có thể tốn phí. Lời đọc được đặt theo mốc SRT, câu dài được tăng tốc. Nếu nghe quá nhanh, hãy rút gọn câu.
+4. Chọn định dạng, logo và tùy chọn VideoToolbox rồi nhấn **Tạo Review tự động / Tiếp tục**. Dùng **Mở thư mục** để xem `final.mp4`, `timeline.json`, thư mục `thumbnails` và, khi có lời, `script.srt` cùng `subtitles.srt`. Bản dựng lại sẽ thay `final.mp4` khi xuất thành công. Sao chép tệp trước nếu cần giữ bản cũ.
+5. Dùng **Sửa SRT** để chỉnh kịch bản. Giữ thời gian theo thứ tự, các câu không chồng nhau. Có thể gắn `[nam]`, `[nữ]`, `[dẫn]` vào đầu câu. Nhấn lưu và chạy lại với cùng phim, nơi lưu và cấu hình phân tích. Khi bật giọng riêng, ứng dụng chọn giọng theo vai. Tệp `subtitles.srt` xuất ra đã bỏ ký hiệu vai.
+
+Trong nơi lưu, `Projects` chứa dữ liệu từng phim. `Projects/.cache` chứa kết quả phân tích, phần thoại đã nhận dạng, cảnh và âm thanh từng câu. Giữ nguyên phim nguồn, đường dẫn và nơi lưu để tiếp tục mà không phải xử lý lại các bước đã xong. Nếu xóa bộ nhớ đệm sau khi hoàn tất, lần sau sẽ cần tạo lại và có thể phát sinh phí giọng đọc. Khi một phim gặp lỗi, các phim khác trong hàng đợi vẫn được xử lý.
+
+#### Chọn nhà cung cấp AI
+
+- **Codex · ChatGPT** và **Claude Code** gọi [Codex CLI](https://developers.openai.com/codex/noninteractive/) hoặc [Claude Code CLI](https://code.claude.com/docs/en/headless) trên Mac. Cài bản CLI hiện hành và đăng nhập bằng `codex login` hoặc `claude auth login`. Ứng dụng tìm trong `~/.local/bin`, `~/.npm-global/bin`, Homebrew và thư mục công cụ của Codex.app. Ứng dụng gửi lời thoại, mốc cảnh, phong cách và dữ liệu kênh qua tài khoản CLI, không gửi video hoặc khung hình cho CLI. Giữ máy hoạt động. CLI dùng phiên đăng nhập, ứng dụng chủ động bỏ các biến khóa API khi gọi CLI để tránh dùng nhầm tài khoản trả phí. Hạn mức tùy tài khoản.
+- **OpenAI API · Batch** và **Claude API · Batch** dùng khóa API riêng. Xem [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch/) và [Claude Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing). Có thể gửi thêm ảnh mẫu. Sau khi tất cả phim đã được xác nhận, bạn có thể tắt máy. Mở lại với cùng nguồn, thiết lập, tài khoản và nơi lưu để lấy kịch bản và xuất phim. Khi mất xác nhận, kiểm tra tác vụ của dịch vụ trước khi tăng phiên bản. Các yêu cầu API có thể tính phí.
+- Với bốn lựa chọn trên, mặc định ảnh bìa được dựng từ phim. Để tạo ảnh mới bằng [OpenAI Image](https://developers.openai.com/api/docs/guides/image-generation/) hoặc dùng [giọng OpenAI](https://developers.openai.com/api/docs/guides/realtime-conversations/), chọn từng tùy chọn và nhập khóa OpenAI riêng trong phiên. Ba ảnh tham chiếu hoặc từng câu đọc sẽ được gửi đi. Dùng giọng Linh và ảnh trích từ phim nếu không muốn sử dụng API trả phí.
+- Mỗi nhà cung cấp có một dự án riêng. Kết quả gồm `script.srt`, `seo.json`, `youtube.txt`, ba ảnh bìa và `final.mp4`. Khi sửa SRT, nội dung SEO vẫn theo kịch bản ban đầu. Thay đổi nhà cung cấp sẽ tắt gửi ảnh và trả các giọng dùng API về Linh. Bản lưu cũ vẫn mở theo chế độ Mac hoặc Gemini đã chọn.
+
+#### Biên tập nội dung với Claude Code và Codex
+
+Trong **Kịch bản và SEO → Tên nhân vật và vai**, nhập mỗi cặp `tên nghe sai = tên đúng` trên một dòng. Có thể thêm dòng mô tả vai để AI biết khi nào dùng tên. Các cặp tên được áp dụng lại khi tạo SRT và lời đọc. Mục **Kiểm tra** ghi mốc các câu còn dùng cách gọi chung để bạn rà soát.
+
+Chọn Claude Code để Claude viết trước hoặc Codex để đảo thứ tự. Bật **Theo dõi cốt truyện** trong **Biên tập nội dung**. Khi mở cấu hình cũ, hãy kiểm tra lại tùy chọn này. AI dùng bản thoại để lập hồ sơ nhân vật, xác định bước ngoặt theo giây phim gốc và viết câu mở đầu trong khoảng đầu tiên, tối đa 10 giây. `story.json` lưu diễn biến, vai và động cơ. Tên, vai và cảm xúc dựa trên lời thoại nên có thể thiếu thông tin về cảnh im lặng.
+
+- **Biên tập bản nháp** lưu `draft.json` rồi gửi bản nháp và tư liệu cho AI thứ hai. Chọn thêm **Đổi sang… khi hết hạn mức** nếu đồng ý cho dịch vụ còn lại xử lý khi CLI báo hết lượt. Nếu AI biên tập hết lượt và đã cho phép chuyển, ứng dụng giữ bản nháp. Lỗi đăng nhập hoặc mạng không kích hoạt chuyển AI.
+- **Điều chỉnh nhịp đọc** thay tốc độ từng câu theo sáu sắc thái. Giọng Mac được chỉnh thêm cao độ. Kiểm tra vai bằng **Sửa SRT**. Thêm nhãn vai để sửa gán nhầm.
+- **Thay cảnh** mở trình xem trước. Chọn mốc thời gian, chọn **Xem** rồi kéo ảnh vào ô thay thế hoặc bấm **Chọn**. Có tối đa ba phương án cho mỗi khoảng tùy nguồn. Lưu lại, chạy tiếp cùng cấu hình để dựng. Kịch bản AI giữ nguyên mốc và lời. Ở chế độ Mac, phụ đề tự tạo chưa chỉnh tay sẽ được tính lại theo cảnh mới.
+- **Kiểm tra** mở `quality.txt` sau khi xuất. Ứng dụng so sánh khung hình mẫu, tìm câu lặp, kiểm tra thời gian phụ đề và độ lệch đầu, cuối giữa hình và tiếng. Tùy chọn **AI rà soát** gửi thêm dữ liệu cảnh và phụ đề đã sửa cho CLI để đối chiếu với hồ sơ truyện. Cần xem lại phim để đánh giá khớp khẩu hình và các cảnh bị cảnh báo.
+
+#### Gemini và chuẩn bị đăng YouTube
+
+- Nhập [khóa API](https://aistudio.google.com/apikey) trong phiên sử dụng. Ứng dụng không lưu khóa vào dự án. Chọn phong cách kể và có thể nhập dữ liệu giờ xem của kênh. Kiểm tra hạn mức và chi phí trước khi gửi. Mô hình văn bản và ảnh có thể đổi trong mục **Mô hình và phiên bản kịch bản**.
+- [Gemini Batch](https://ai.google.dev/gemini-api/docs/batch-api) nhận lời thoại, các phương án cảnh, mốc thời gian và thông tin kênh. Gửi ảnh mẫu là tùy chọn. Khi Cloud xác nhận đã nhận **tất cả** phim, có thể tắt máy. Bật chế độ chờ để tự dựng nếu Mac vẫn chạy. Hủy trên Mac không hủy yêu cầu đã gửi lên Google.
+- Khi mở lại, nhập khóa của cùng dự án Google và nhấn **Tiếp tục** với cùng thiết lập. Ứng dụng dùng mã trong `batch.json` để lấy kịch bản, ghép với mốc thời gian, ghi SRT và dựng video trên Mac. Thay đổi thời lượng, phong cách, dữ liệu kênh, ảnh mẫu, mô hình viết hoặc phiên bản có thể tạo yêu cầu mới. Nếu chưa rõ tác vụ đã được nhận, hãy kiểm tra lại trước khi tăng phiên bản.
+- Kết quả Cloud gồm `seo.json` và `youtube.txt` với tiêu đề, mô tả, thẻ, hashtag, bình luận ghim, giờ đăng đề xuất và năm câu hook. Nội dung SEO dựa trên kịch bản Gemini ban đầu. Hãy rà soát lại sau khi chỉnh SRT. Ứng dụng tạo ba ảnh 1280 × 720 từ phim. Nếu bật **Tạo ba ảnh bìa bằng Gemini Image**, ba khung hình được gửi đến [API tạo ảnh](https://ai.google.dev/gemini-api/docs/image-generation) khi Mac chạy. Ứng dụng không đăng nội dung lên YouTube.
+- Dùng riêng hai trợ lý trong [Kỹ năng Gemini](https://gemini.google.com/customize/skills). Để cài sang tài khoản khác, chọn **Tạo → Tạo thủ công** rồi dán lần lượt [chỉ dẫn Thumbnail](KennDev.Mac/Worker/gems/thumbnail.txt) và [chỉ dẫn SEO](KennDev.Mac/Worker/gems/seo.txt) thành hai kỹ năng. Trong Auto Review có nút sao chép cho từng bộ chỉ dẫn.
+
+Kiểm tra các quy tắc dựng phim, phụ đề và khôi phục tác vụ bằng `./KennDev.Mac/.runtime/python/bin/python -B -m unittest discover -s KennDev.Mac/Tests`.
+
+### Windows
 
 | Thành phần | Yêu cầu |
 |------------|---------|
@@ -133,7 +195,7 @@
 | 💾 RAM | 4GB+ (8GB khuyến nghị) |
 | 💽 Ổ cứng | 500MB + dung lượng video |
 
-### Cài đặt nhanh
+### Cài đặt nhanh trên Windows
 
 **🎁 Phiên bản đóng gói (Khuyến nghị)**
 
@@ -160,7 +222,7 @@ dotnet build KennDev.GUI/KennDev.GUI.csproj
 dotnet run --project KennDev.GUI
 ```
 
-### Cài đặt AI Features (Tùy chọn)
+### Cài đặt AI Features trên Windows (Tùy chọn)
 
 ```powershell
 # Chạy script tự động
@@ -238,11 +300,11 @@ pip install edge-tts openai-whisper opencv-python scenedetect[opencv] moviepy
 
 | Layer | Công nghệ |
 |-------|-----------|
-| **Framework** | .NET 9.0 + WPF |
+| **Framework** | Windows dùng .NET 9 và WPF. macOS dùng SwiftUI, .NET 10 và Python. |
 | **Download Engine** | yt-dlp, BBDown Core |
 | **Video Processing** | FFmpeg, MoviePy |
 | **AI/ML** | Whisper, Edge TTS, OpenCV, PySceneDetect |
-| **UI** | Modern Dark Theme, XAML |
+| **UI** | WPF/XAML trên Windows, SwiftUI và AVKit trên macOS |
 
 ---
 
@@ -325,7 +387,7 @@ Contributions are welcome! See our guides:
 
 <details>
 <summary><b>Q: Có hỗ trợ macOS/Linux không?</b></summary>
-<p>Hiện tại chỉ hỗ trợ Windows. Phiên bản macOS đang được phát triển.</p>
+<p>macOS 14 trở lên có bản dựng từ mã nguồn bằng <code>./build-mac.command</code>. Chưa có giao diện Linux.</p>
 </details>
 
 <details>
