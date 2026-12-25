@@ -1,4 +1,5 @@
 import asyncio
+from functools import cache
 import math
 from pathlib import Path
 import subprocess
@@ -8,15 +9,45 @@ from textwrap import wrap
 
 def speak(text, output, req, send):
     synthesize(text, output, req, send)
+    if req["voice"].startswith("vieneu:"):
+        import soundfile as sf
+        if sf.info(output).frames <= 0:
+            raise RuntimeError("VieNeu không tạo được âm thanh.")
+        return
     check = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                             "-of", "csv=p=0", output], text=True, capture_output=True)
     if check.returncode or not check.stdout.strip() or float(check.stdout) <= 0:
         raise RuntimeError("Giọng đọc không tạo được âm thanh. Hãy thử một giọng khác.")
 
 
+@cache
+def vieneu_engine(threads=0):
+    from vieneu import Vieneu
+    return Vieneu(backend="onnx", threads=threads)
+
+
 def synthesize(text, output, req, send):
     if not text.strip():
         raise ValueError("Chưa có lời đọc.")
+    if req["voice"].startswith("vieneu:"):
+        import numpy as np
+        import soundfile as sf
+
+        name = req["voice"].removeprefix("vieneu:")
+        if name == "ngoc-huyen":
+            name = "Ngọc Huyền"
+        send(status=f"{name} · Đang tạo lời đọc trên Mac…")
+        try:
+            engine = vieneu_engine(req.get("voiceThreads", 0))
+        except Exception as error:
+            raise RuntimeError("Không nạp được VieNeu. Chạy lại build-mac.command khi có Internet.") from error
+        if name not in {preset for _, preset in engine.list_preset_voices()}:
+            raise ValueError(f"Không tìm thấy giọng VieNeu: {name}")
+        samples = engine.infer(text, voice=name)
+        if not samples.size or not np.isfinite(samples).all():
+            raise ValueError("VieNeu không tạo được lời đọc hợp lệ.")
+        sf.write(output, samples, engine.sample_rate, format="MP3")
+        return
     if req["voice"].startswith("mac:"):
         voice, _, profile = req["voice"][4:].partition("/")
         send(status=f"Tạo giọng đọc trên Mac · {voice}")
@@ -64,8 +95,28 @@ def timestamp(seconds):
     return f"{hours:02}:{minutes:02}:{millis // 1000:02},{millis % 1000:03}"
 
 
+# Apple Silicon runs these on the GPU through MLX: same accuracy, several times faster.
+MLX_MODELS = {"turbo": "mlx-community/whisper-large-v3-turbo", "small": "mlx-community/whisper-small-mlx",
+              "medium": "mlx-community/whisper-medium-mlx", "large": "mlx-community/whisper-large-v3-mlx"}
+
+
+def mlx_repo(name):
+    import platform
+    if name not in MLX_MODELS or platform.machine() != "arm64":
+        return None
+    try:
+        import mlx_whisper  # noqa: F401
+    except ImportError:
+        return None
+    return MLX_MODELS[name]
+
+
 def load_whisper(req, send):
     name = req.get("model", "base")
+    repo = mlx_repo(name)
+    if repo:
+        send(status=f"Nạp Whisper {name} (GPU Mac) · Lần đầu cần tải mô hình, có thể vài GB")
+        return repo
     send(status=f"Nạp Whisper {name} · Lần đầu cần tải mô hình")
     import whisper
 
@@ -73,7 +124,11 @@ def load_whisper(req, send):
 
 
 def recognize(model, source):
-    result = model.transcribe(str(source), fp16=False, verbose=None)
+    if isinstance(model, str):
+        import mlx_whisper
+        result = mlx_whisper.transcribe(str(source), path_or_hf_repo=model)
+    else:
+        result = model.transcribe(str(source), fp16=False, verbose=None)
     return [{"start": x["start"], "end": x["end"], "text": x["text"].strip()}
             for x in result["segments"] if x["text"].strip() and x["end"] > x["start"]]
 
@@ -90,8 +145,12 @@ def caption_text(cues, width=38):
         text = " ".join(cue["text"].split())
         if not text:
             continue
-        rows = wrap(text, width=width, break_long_words=False, break_on_hyphens=False)
-        chunks = ["\n".join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+        # Widen slightly rather than flash a one- or two-word chunk for a fraction of a second.
+        for extra in (0, 4, 8, 12):
+            rows = wrap(text, width=width + extra, break_long_words=False, break_on_hyphens=False)
+            chunks = ["\n".join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+            if len(chunks) == 1 or len(chunks[-1].split()) >= 3:
+                break
         weights = [len(chunk.replace("\n", " ")) for chunk in chunks]
         total = sum(weights)
         start = round(cue["start"] * 1000)

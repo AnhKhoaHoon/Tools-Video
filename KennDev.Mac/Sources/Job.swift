@@ -29,6 +29,13 @@ struct JobEvent: Decodable {
     var project: String?
     var sources: [String]?
     var summary: String?
+    var review: String?
+    var cutSource: String?
+    var cutDuration: Double?
+    var cutHasAudio: Bool?
+    var cutStatus: String?
+    var cutProgress: Double?
+    var cutFolder: String?
 }
 
 @MainActor @Observable
@@ -47,14 +54,24 @@ final class Job {
     var running: Bool { process != nil }
 
     func run(_ action: String, _ options: [String: Any], receive: @escaping (JobEvent) -> Void = { _ in }) {
-        guard !running else { return }
+        guard !running else {
+            error = "KennDev đang xử lý tác vụ trước. Đợi tác vụ hoàn tất hoặc bấm Hủy trước khi chạy tác vụ khác."
+            return
+        }
         do {
             guard let resources = Bundle.main.resourceURL else { throw CocoaError(.fileNoSuchFile) }
             let runtime = try String(contentsOf: resources.appending(path: "runtime-path"), encoding: .utf8)
             let child = Process()
             let input = Pipe()
             let stream = Pipe()
-            child.executableURL = URL(filePath: runtime).appending(path: "python/bin/python")
+            let usesVieNeu = (options["voice"] as? String)?.hasPrefix("vieneu:") == true
+            let interpreter = usesVieNeu ? "vieneu/bin/python" : "python/bin/python"
+            child.executableURL = URL(filePath: runtime).appending(path: interpreter)
+            if usesVieNeu {
+                var environment = ProcessInfo.processInfo.environment
+                environment["HF_HUB_OFFLINE"] = "1"
+                child.environment = environment
+            }
             child.arguments = ["-B", "-u", resources.appending(path: "Worker/worker.py").path]
             child.currentDirectoryURL = URL(filePath: runtime, directoryHint: .isDirectory)
             child.standardInput = input

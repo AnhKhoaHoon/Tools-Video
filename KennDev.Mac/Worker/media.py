@@ -11,7 +11,7 @@ import narration
 
 PRESETS = {
     "1080p": (1920, 1080, "medium", 20),
-    "4K": (3840, 2160, "slow", 18),
+    "4K": (3840, 2160, "fast", 18),
     "TikTok": (1080, 1920, "fast", 23),
     "Instagram": (1080, 1080, "fast", 23),
     "Facebook": (1280, 720, "fast", 23),
@@ -27,9 +27,9 @@ FILTERS = {
 }
 
 
-def run(*args):
+def run(*args, cwd=None):
     result = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-n", *args],
-                            text=True, capture_output=True)
+                            text=True, capture_output=True, cwd=cwd)
     if result.returncode:
         raise RuntimeError(result.stderr[-1600:] or "FFmpeg đã dừng.")
     return result.stderr
@@ -163,21 +163,31 @@ def sound(source, audio, output, duration, mix=False, volume=0.2, duck=False, ha
     run(*args, "-c:v", "copy", "-c:a", "aac", "-t", str(duration), output)
 
 
-def final_export(source, req, output, send, *, subtitle=None, voice=None, audio=True, duration=None):
+def background_level(loud):
+    """Film sound sits at 40% under narration and returns to full volume for original lines."""
+    if not loud:
+        return "volume=0.40"
+    windows = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in loud)
+    return f"volume='0.40+0.60*gt({windows},0)':eval=frame"
+
+
+def final_export(source, req, output, send, *, subtitle=None, voice=None, audio=True, duration=None, loud=()):
     width, height, preset, crf = PRESETS[req["preset"]]
     args = ["-i", source]
     filters = []
     video = "[0:v]"
-    if subtitle:
-        shutil.copyfile(subtitle, "captions.srt")
-        filters.append(video + "subtitles=captions.srt:force_style='FontName=Arial'[sub]")
-        video = "[sub]"
     if req.get("logo"):
         args.extend(["-i", req["logo"]])
         filters.append("[1:v]scale=120:-1,format=rgba,colorchannelmixer=aa=0.8[logo]")
         filters.append(video + "[logo]overlay=W-w-16:H-h-16[marked]")
         video = "[marked]"
-    filters.append(video + fit(width, height) + "[picture]")
+    if subtitle:
+        shutil.copyfile(subtitle, "captions.srt")
+        filters.append(video + fit(width, height) + "[scaled]")
+        style = "FontName=Arial,FontSize=18,Bold=1,BorderStyle=1,Outline=2,Shadow=1,MarginV=18"
+        filters.append(f"[scaled]subtitles=captions.srt:force_style='{style}'[picture]")
+    else:
+        filters.append(video + fit(width, height) + "[picture]")
     audio_map = "0:a:0?"
     if voice:
         idx = 2 if req.get("logo") else 1
@@ -185,8 +195,8 @@ def final_export(source, req, output, send, *, subtitle=None, voice=None, audio=
         audio_map = f"{idx}:a:0"
         if audio and req.get("duck"):
             filters.extend([f"[{idx}:a]asplit[control][narration]",
-                            "[0:a]volume=0.55[background]",
-                            "[background][control]sidechaincompress=threshold=0.02:ratio=10:attack=12:release=350[quiet]",
+                            f"[0:a]{background_level(loud)}[background]",
+                            "[background][control]sidechaincompress=threshold=0.015:ratio=12:attack=8:release=400[quiet]",
                             "[narration][quiet]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:latency=1[mix]"])
             audio_map = "[mix]"
     args.extend(["-filter_complex", ";".join(filters), "-map", "[picture]", "-map", audio_map])
@@ -196,6 +206,7 @@ def final_export(source, req, output, send, *, subtitle=None, voice=None, audio=
     if req.get("hardware"):
         from review_store import staging
         try:
+            send(status="Xuất video bằng VideoToolbox")
             with staging(output) as partial:
                 bitrate = "30M" if width >= 3840 else "10M" if height >= 1080 else "4M"
                 run(*args, "-c:v", "h264_videotoolbox", "-b:v", bitrate, "-pix_fmt", "yuv420p",
@@ -213,7 +224,7 @@ def review(source, duration, req, work, output, send):
     current = work / "reel.mp4"
     reel(source, ranges, work, current, send)
     voice = subtitle = None
-    length = probe(current)[0]
+    length, _, _, audio = probe(current)
     if req["voiceover"] or req["subtitles"]:
         from timeline import parse_srt, remap
         _, transcript = intelligence.transcribe(current, req, send)
@@ -224,7 +235,7 @@ def review(source, duration, req, work, output, send):
         if req["voiceover"]:
             voice = work / "voice.wav"
             narration.render(cues, length, req, work / "voices", voice, send)
-    final_export(current, req, output, send, subtitle=subtitle, voice=voice, duration=length)
+    final_export(current, req, output, send, subtitle=subtitle, voice=voice, audio=audio, duration=length)
 
 
 def process(req, work, send):

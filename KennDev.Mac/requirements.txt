@@ -6,3 +6,4 @@ imageio-ffmpeg>=0.6,<0.7
 certifi>=2024.7.4
 requests>=2.32,<3
 aiohttp>=3.10,<4
+mlx-whisper>=0.4.3

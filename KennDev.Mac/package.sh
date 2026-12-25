@@ -11,6 +11,13 @@ mkdir -p "$contents/MacOS" "$contents/Resources" "$iconset"
 cp Info.plist "$contents/"
 mkdir -p "$contents/Resources/Worker"
 cp Worker/*.py "$contents/Resources/Worker/"
+HF_HUB_OFFLINE=1 "$runtime/vieneu/bin/python" -B - <<'PY' > "$contents/Resources/vieneu-voices.json"
+import json
+from vieneu import Vieneu
+
+voices = Vieneu(backend="onnx").list_preset_voices()
+print(json.dumps([{"name": name, "detail": label.partition(" — ")[2]} for label, name in voices]))
+PY
 cp -R Worker/gems "$contents/Resources/Worker/"
 printf '%s' "$runtime" > "$contents/Resources/runtime-path"
 for size in 16 32 128 256 512; do

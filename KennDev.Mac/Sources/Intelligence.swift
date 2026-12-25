@@ -5,7 +5,7 @@ struct ModelPicker: View {
     @Binding var model: String
     var body: some View {
         Picker("Mô hình Whisper", selection: $model) {
-            ForEach(["tiny", "base", "small", "medium", "large"], id: \.self) { Text($0) }
+            ForEach(["turbo", "tiny", "base", "small", "medium", "large"], id: \.self) { Text($0 == "turbo" ? "turbo · chính xác nhất, nhanh" : $0).tag($0) }
         }
     }
 }
@@ -91,11 +91,13 @@ private struct QuickReview: View {
     @State private var count = 10
     @State private var length = 0
     @State private var voiceover = false
+    @State private var duck = true
     @State private var voice = "mac:Linh"
     @State private var rate = 0.0
     @State private var subtitles = true
     @State private var logo = ""
     @State private var preset = "1080p"
+    @State private var hardware = true
     @State private var model = "base"
 
     var body: some View {
@@ -106,19 +108,24 @@ private struct QuickReview: View {
             }
             Section("Lời thoại và phụ đề") {
                 Toggle("Đọc lại lời thoại bằng giọng mới", isOn: $voiceover)
-                if voiceover { VoiceOptions(voice: $voice, rate: $rate) }
+                if voiceover {
+                    VoiceOptions(voice: $voice, rate: $rate)
+                    Toggle("Giữ tiếng phim và giảm âm lượng khi có lời đọc", isOn: $duck)
+                }
                 Toggle("Chèn phụ đề tự động", isOn: $subtitles)
                 if subtitles || voiceover { ModelPicker(model: $model) }
             }
             Section("Xuất video") {
                 FileField(label: "Logo tùy chọn", path: $logo, types: [.image])
                 ExportPicker(preset: $preset)
+                Toggle("Tăng tốc xuất bằng VideoToolbox", isOn: $hardware)
             }
             MainButton(title: "Tạo video review", symbol: "film.stack") {
                 job.run("review", [
                     "source": source, "count": count, "length": HighlightOptions.lengths[length],
                     "voiceover": voiceover, "voice": voice, "rate": rate, "model": model,
-                    "subtitles": subtitles, "logo": logo, "preset": preset
+                    "subtitles": subtitles, "logo": logo, "preset": preset, "hardware": hardware,
+                    "duck": duck
                 ])
             }.disabled(source.isEmpty)
         }.formStyle(.grouped)

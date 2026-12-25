@@ -154,7 +154,10 @@ struct SceneTimeline: View {
             let decoder = JSONDecoder()
             let file = try decoder.decode(Progress.self, from: Data(contentsOf: folder.appending(path: "progress.json")))
             let movie = URL(filePath: file.source)
-            let data = try decoder.decode([ShotSlot].self, from: Data(contentsOf: folder.appending(path: "scenes.json")))
+            // Voice-paced projects store their real scene lengths separately. Choices keep the same order.
+            let paced = folder.appending(path: "paced.json")
+            let layout = FileManager.default.fileExists(atPath: paced.path) ? paced : folder.appending(path: "scenes.json")
+            let data = try decoder.decode([ShotSlot].self, from: Data(contentsOf: layout))
             let defaults = try decoder.decode([Row].self, from: Data(contentsOf: folder.appending(path: "initial.json")))
             let saved = folder.appending(path: "choices.json")
             if FileManager.default.fileExists(atPath: saved.path) {

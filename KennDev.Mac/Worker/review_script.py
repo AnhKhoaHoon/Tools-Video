@@ -70,8 +70,16 @@ def schema(count):
                                                                                  prompt=string), 3)))
 
 
+SYLLABLES_PER_SECOND = 3.3  # Measured on Linh at 100%. A comma adds a short breath.
+
+
+def word_budget(seconds, rate=0):
+    """Vietnamese syllables a narrator reads in `seconds`, leaving half a second to breathe."""
+    return max(3, round(max(0, seconds - .5) * SYLLABLES_PER_SECOND * (1 + rate / 100)))
+
+
 def prompt_for(slots, transcript, req):
-    grid = [{"srt": [s["start"], s["end"]],
+    grid = [{"srt": [s["start"], s["end"]], "words": word_budget(s["end"] - s["start"], req.get("rate", 0)),
              "options": [[c["source"], c["text"]] for c in s["choices"]]} for s in slots]
     context = {"style": req["style"], "channel": req.get("channel", ""), "slots": grid,
                "confirmedCharacters": req.get("characterNames") or "",
@@ -87,7 +95,9 @@ Mỗi đoạn nối từ sự việc trước sang hành động, quyết địn
 như chú thích cảnh đứng riêng. Lướt qua lời chào, cảm ơn và đi lại nếu chúng không làm thay đổi câu chuyện.
 Khi cảnh ít thông tin, dùng một câu nối ngắn từ tình tiết đã có. Không thêm lời bình chung chung
 như “bầu không khí trở nên căng thẳng” hoặc đoán động cơ, hành động hay cảm xúc từ tư liệu mơ hồ.
-Dùng khoảng 1,7 đến 2,1 tiếng mỗi giây làm giới hạn tham khảo, có thể viết ít hơn để chừa nhịp nghỉ.
+Mỗi slot có words là số tiếng (âm tiết) cần đọc để lấp kín cảnh. Viết sát con số này, lệch tối đa 15%.
+Câu quá ngắn để lại khoảng lặng, câu quá dài bị đọc nhanh. Khi thiếu ý, thêm chi tiết cụ thể có trong
+lời thoại của slot hoặc hệ quả của sự việc, không thêm lời bình chung chung.
 Tránh câu nhiều mệnh đề, văn phong phân tích và điệp cấu trúc. Không ghi mốc giờ hoặc chỉ dẫn đọc vào text.
 Dùng tên riêng trong chính câu kể ở lần nhân vật xuất hiện và khi chuyển sang hành động của nhân vật khác.
 Mỗi dòng có dấu = trong confirmedCharacters có dạng tên Whisper nghe sai = tên đúng. Dùng đúng tên

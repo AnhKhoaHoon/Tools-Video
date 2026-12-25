@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Worker"))
 import movie_review
@@ -13,6 +14,25 @@ from review_store import write
 
 
 class ProviderTests(unittest.TestCase):
+    def test_selected_cli_model_reaches_only_its_provider(self):
+        models = {"claude": "claude-opus-5-6", "codex": "gpt-6.2-sol"}
+        for name, model in models.items():
+            other = next(provider for provider in models if provider != name)
+            with self.subTest(provider=name), \
+                    mock.patch.object(review_ai, "executable", side_effect=lambda value: value), \
+                    mock.patch.object(review_ai, "read", return_value={}), \
+                    mock.patch.object(review_ai.subprocess, "run", return_value=mock.Mock(
+                        returncode=0, stdout='{"structured_output": {}}')) as run:
+                req = {"provider": name, "writerModel": model}
+                review_ai.write_cli_for(req, name, "Viết kịch bản", {})
+                command = run.call_args.args[0]
+                flag = command.index("--model")
+                self.assertEqual(command[flag + 1], model)
+                review_ai.write_cli_for(req, other, "Biên tập", {})
+                self.assertNotIn("--model", run.call_args.args[0])
+                review_ai.write_cli_for({"provider": name}, name, "Viết kịch bản", {})
+                self.assertNotIn("--model", run.call_args.args[0])
+
     def test_blank_image_key_rejected_before_analysis(self):
         with tempfile.TemporaryDirectory() as tmp:
             req = {"sources": ["test.mp4"], "minutes": 18, "provider": "codex",

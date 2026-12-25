@@ -384,3 +384,4 @@ debug_*.json
 /KennDev.Mac/.runtime/
 /KennDev.Mac/**/__pycache__/
 /KennDev Video Tools.app/
+/KennDev.Mac/.backup/

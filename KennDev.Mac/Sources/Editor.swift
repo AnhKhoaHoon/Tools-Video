@@ -86,7 +86,7 @@ struct Editor: View {
                     "source": source, "extra": extra, "text": text, "parts": parts,
                     "start": seconds(start), "end": seconds(end), "speed": speed,
                     "width": width, "height": height, "filter": effect, "volume": volume,
-                    "preset": preset, "model": model
+                    "preset": preset, "model": model, "fromEditor": true
                 ]
                 job.run(operation.action, options) { event in
                     if let path = event.path, operation != .extractAudio { lastEdit = path }

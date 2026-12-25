@@ -70,19 +70,19 @@ def inspect_script(project, req, data, cuts, cues, slots, warnings, send):
         prompt += json.dumps(context, ensure_ascii=False)
         spec = object_schema(issues=array_schema({"type": "string"}))
         try:
-            return review_ai.write_cli(author, prompt, spec)
+            return review_ai.write_cli_for(req, author, prompt, spec)
         except story.LimitReached:
             if not req.get("fallback"):
                 raise
             alternative = "claude" if author == "codex" else "codex"
             send(status=f"Hết hạn mức · chuyển kiểm tra sang {alternative}")
-            return review_ai.write_cli(alternative, prompt, spec)
+            return review_ai.write_cli_for(req, alternative, prompt, spec)
 
     result = cached(path, evaluate)
     warnings.extend("AI · " + issue for issue in result["issues"])
 
 
-def report(project, warnings, data, ai_check=False):
+def report(project, warnings, data, ai_check=False, timings=()):
     header = ["KIỂM TRA BẢN DỰNG"]
     if data and data.get("story"):
         if ai_check:
@@ -94,5 +94,12 @@ def report(project, warnings, data, ai_check=False):
         header += ["", "DIỄN BIẾN PHIM GỐC"]
         for beat in data["story"]["beats"]:
             header.append(f"{beat['second']:g}s · {beat['event']}")
+    steps = [(name, seconds) for name, seconds in timings if seconds >= 1]
+    clock = []
+    if steps:
+        total = sum(seconds for _, seconds in steps)
+        clock = ["", f"THỜI GIAN TỪNG BƯỚC · tổng {total / 60:.1f} phút (bước đã lưu sẵn chạy rất nhanh)"]
+        clock += [f"{seconds / 60:5.1f} phút · {name}" for name, seconds in
+                  sorted(steps, key=lambda item: -item[1])]
     write(project / "quality.txt", "\n".join(header + ["", "CẦN XEM LẠI"] +
-          (warnings or ["Không phát hiện cảnh lặp hoặc vấn đề mốc thời gian."])))
+          (warnings or ["Không phát hiện cảnh lặp hoặc vấn đề mốc thời gian."]) + clock))

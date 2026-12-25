@@ -19,6 +19,12 @@ if [[ ! -x "$runtime/python/bin/python" ]]; then
     uv venv --python 3.11 "$runtime/python"
 fi
 uv pip install --python "$runtime/python/bin/python" -r requirements.txt
+if [[ ! -x "$runtime/vieneu/bin/python" ]]; then
+    uv venv --python 3.12 "$runtime/vieneu"
+fi
+uv pip install --python "$runtime/vieneu/bin/python" 'vieneu==3.9.1'
+echo "Chuẩn bị giọng Ngọc Huyền · VieNeu v3 Turbo"
+HF_HUB_DISABLE_XET=1 "$runtime/vieneu/bin/python" -B -c 'from vieneu import Vieneu; Vieneu(backend="onnx").get_preset_voice("Ngọc Huyền")'
 ffmpeg="$("$runtime/python/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
 ln -sfn "$ffmpeg" "$runtime/bin/ffmpeg"
 ln -sfn "$(command -v ffprobe)" "$runtime/bin/ffprobe"

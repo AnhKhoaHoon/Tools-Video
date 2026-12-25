@@ -40,7 +40,7 @@ kể cả khi speaker rỗng. Sau đó có thể dùng đại từ nếu câu v�
 Trong lines, speaker là tên chuẩn khi trích thoại
 nhân vật, hoặc chuỗi rỗng cho lời dẫn. Giữ vai nhất quán. Chọn emotion cho từng câu, không đọc tên vai.
 Dùng trọn câu đầu ({slots[0]['end']:.2f} giây) để đặt câu hỏi hoặc gợi mâu thuẫn cụ thể, không chào hỏi,
-không tiết lộ kết. Các đoạn sau nối tiếp như một lời kể liền mạch, mỗi đoạn vừa với cảnh đã chọn.
+không tiết lộ kết. Các đoạn sau nối tiếp như một lời kể liền mạch, mỗi đoạn dài sát số words của slot.
 Kiểm tra ba đoạn liền nhau như đang nghe giọng đọc. Bỏ câu tả việc vụn và các câu lặp ý.
 Giữ đúng {len(slots)} đoạn.
 """

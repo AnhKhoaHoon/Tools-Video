@@ -18,7 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 enum Tool: String, CaseIterable, Identifiable {
     case download = "Tải video", youtube = "YouTube", tiktok = "TikTok", bili = "Bilibili"
-    case editor = "Chỉnh sửa video", review = "Auto Review", ai = "Công cụ AI"
+    case filmNotes = "Hiểu phim", cutter = "Cắt video", writer = "Viết lời kể", dubbing = "Lồng tiếng video"
+    case editor = "Chỉnh sửa video", ai = "Công cụ AI"
     case hunt = "Săn video", trends = "Xu hướng"
     var id: Self { self }
     var symbol: String {
@@ -27,8 +28,11 @@ enum Tool: String, CaseIterable, Identifiable {
         case .youtube: "play.rectangle.fill"
         case .tiktok: "music.note"
         case .bili: "tv"
-        case .editor: "scissors"
-        case .review: "film.stack"
+        case .filmNotes: "brain"
+        case .cutter: "scissors"
+        case .writer: "text.bubble"
+        case .dubbing: "mic.fill"
+        case .editor: "slider.horizontal.3"
         case .ai: "waveform"
         case .hunt: "magnifyingglass"
         case .trends: "chart.line.uptrend.xyaxis"
@@ -40,13 +44,14 @@ struct Studio: View {
     @State private var job = Job()
     @State private var selected: Tool? = .download
     @State private var opened: Set<Tool> = [.download]
+    @State private var runningTool: Tool?
     private var active: Tool { selected ?? .download }
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selected) {
                 group("Tải xuống", [.download, .youtube, .tiktok, .bili])
-                group("Dựng phim", [.editor, .review, .ai])
+                group("Dựng phim", [.filmNotes, .cutter, .writer, .dubbing, .editor, .ai])
                 group("Khám phá", [.hunt, .trends])
             }
             .listStyle(.sidebar)
@@ -75,30 +80,35 @@ struct Studio: View {
                     ForEach(Tool.allCases.filter { opened.contains($0) || $0 == active }) { tool in
                         page(tool)
                             .opacity(tool == active ? 1 : 0)
-                            .disabled(job.running || tool != active)
+                            .disabled(tool != active || (tool != .cutter && job.running && tool == runningTool))
                             .allowsHitTesting(tool == active)
                             .accessibilityHidden(tool != active)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                HStack(spacing: 12) {
-                    if job.running { ProgressView().controlSize(.small) }
-                    Text(job.paused ? "Đã tạm dừng" : job.status).lineLimit(2).textSelection(.enabled)
-                    Spacer()
-                    if job.running {
-                        if job.canPause {
-                            Button(job.paused ? "Tiếp tục" : "Tạm dừng") { job.togglePause() }
+                if active != .cutter || (job.running && runningTool != .cutter) {
+                    Divider()
+                    HStack(spacing: 12) {
+                        if job.running { ProgressView().controlSize(.small) }
+                        Text(job.paused ? "Đã tạm dừng" : job.status).lineLimit(2).textSelection(.enabled)
+                        Spacer()
+                        if job.running {
+                            if job.canPause {
+                                Button(job.paused ? "Tiếp tục" : "Tạm dừng") { job.togglePause() }
+                            }
+                            Button("Hủy", role: .destructive) { job.stop() }
+                        } else if let url = job.lastFile {
+                            Button("Mở") { openResult(url) }
+                            Button("Hiện trong Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                         }
-                        Button("Hủy", role: .destructive) { job.stop() }
-                    } else if let url = job.lastFile {
-                        Button("Mở") { openResult(url) }
-                        Button("Hiện trong Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                    }
-                }.padding(.horizontal, 20).frame(minHeight: 50)
+                    }.padding(.horizontal, 20).frame(minHeight: 50)
+                }
             }
             .navigationTitle(active.rawValue)
             .onChange(of: active) { _, value in opened.insert(value) }
+            .onChange(of: job.running) { _, running in
+                runningTool = running ? active : nil
+            }
             .toolbar {
                 Button { revealFolder() } label: { Label("Mở thư mục lưu", systemImage: "folder") }
             }
@@ -121,8 +131,11 @@ struct Studio: View {
     @ViewBuilder private func page(_ tool: Tool) -> some View {
         switch tool {
         case .bili, .download, .youtube, .tiktok: Downloads(tool: tool)
+        case .filmNotes: FilmNotes()
+        case .cutter: VideoCutter()
+        case .writer: Writer()
+        case .dubbing: Dubbing()
         case .editor: Editor(active: active == .editor)
-        case .review: Review()
         case .ai: AITools()
         case .hunt, .trends: Discovery(tool: tool)
         }

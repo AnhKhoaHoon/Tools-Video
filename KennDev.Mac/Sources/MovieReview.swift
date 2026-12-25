@@ -6,16 +6,22 @@ private struct ReviewOptions: Codable {
     var sources: [String] = []
     var originalSrt = ""
     var minutes = 18
-    var model = "base"
+    var model = "turbo"
     var cloud = false
     var writer: String?
     var storyMode: Bool?
     var crossEdit: Bool?
     var fallback: Bool?
     var expressive: Bool?
+    var voiceFirst: Bool?
+    var fitLines: Bool?
+    var stopForReview: Bool?
+    var originalQuotes: Bool?
     var aiCheck: Bool?
     var openaiModel: String?
     var claudeModel: String?
+    var codexCLIModel: String?
+    var claudeCLIModel: String?
     var selected: String { writer ?? (cloud ? "gemini" : "local") }
     var style = "Kể chuyện"
     var channel = ""
@@ -35,19 +41,43 @@ private struct ReviewOptions: Codable {
     var duck = true
     var subtitles = true
     var preset = "1080p"
-    var hardware = false
+    var videoToolbox: Bool?
     var logo = ""
+
+    var writerModel: String {
+        get {
+            switch selected {
+            case "codex": codexCLIModel ?? ""
+            case "claude": claudeCLIModel ?? ""
+            case "openai": openaiModel ?? "gpt-6-luna"
+            case "anthropic": claudeModel ?? "claude-sonnet-5-6"
+            case "gemini": geminiModel
+            default: ""
+            }
+        }
+        set {
+            switch selected {
+            case "codex": codexCLIModel = newValue
+            case "claude": claudeCLIModel = newValue
+            case "openai": openaiModel = newValue
+            case "anthropic": claudeModel = newValue
+            case "gemini": geminiModel = newValue
+            default: break
+            }
+        }
+    }
 }
 
 struct MovieReview: View {
     @Environment(Job.self) private var job
     @AppStorage("movieReviewOptions") private var saved = Data()
     @State private var projects: [String] = UserDefaults.standard.stringArray(forKey: "movieReviewProjects") ?? []
-    @State private var options = ReviewOptions(writer: "codex", storyMode: true, expressive: true)
+    @State private var options = ReviewOptions(writer: "codex", storyMode: true, expressive: true, rate: 10)
     @State private var urls = ""
     @State private var secret = ""
     @State private var openaiKey = ""
     @State private var anthropicKey = ""
+    @State private var editingModelID = false
     private var provider: String { options.selected }
     private var isCLI: Bool { ["codex", "claude"].contains(provider) }
     private var usesOpenAI: Bool {
@@ -78,9 +108,12 @@ struct MovieReview: View {
         }
         if provider == "gemini" && blank(secret) { return "Nhập khóa Gemini API." }
         if provider == "anthropic" && blank(anthropicKey) { return "Nhập khóa Anthropic API." }
+        if provider != "local" && !isCLI && blank(options.writerModel) { return "Nhập ID mô hình viết." }
         return nil
     }
     @State private var timelineFolder: URL?
+    @State private var reviewFolder: URL?
+    @State private var awaitingReview: [URL] = []
     @State private var editFile: URL?
     @State private var script = ""
     @State private var copied = ""
@@ -94,7 +127,7 @@ struct MovieReview: View {
         Form {
             if !projects.isEmpty { recent }
             sources
-            Section("Cách kể chuyện") {
+            Section("Thiết lập kịch bản") {
                 Picker("Nhà cung cấp AI", selection: Binding(get: { provider }, set: { changeProvider($0) })) {
                     Text("Codex · ChatGPT").tag("codex")
                     Text("Claude Code").tag("claude")
@@ -103,6 +136,7 @@ struct MovieReview: View {
                     Text("Trên Mac · Giữ lời thoại gốc").tag("local")
                     Text("Gemini Batch · Tương thích dự án cũ").tag("gemini")
                 }
+                if provider != "local" { writerModelPicker }
                 HStack {
                     Stepper("Thời lượng đích · \(options.minutes) phút", value: $options.minutes, in: 1...60)
                     ForEach([5, 10, 15, 20, 30], id: \.self) { value in
@@ -142,11 +176,14 @@ struct MovieReview: View {
             Section("Xuất video") {
                 FileField(label: "Logo tùy chọn", path: $options.logo, types: [.image])
                 ExportPicker(preset: $options.preset)
-                Toggle("Tăng tốc xuất bằng VideoToolbox", isOn: $options.hardware)
+                Toggle("Tăng tốc xuất bằng VideoToolbox",
+                       isOn: Binding(get: { options.videoToolbox != false }, set: { options.videoToolbox = $0 }))
+                Toggle("Dừng để nghe và duyệt lời thoại trước khi dựng video",
+                       isOn: Binding(get: { options.stopForReview != false }, set: { options.stopForReview = $0 }))
                 Text("Nơi lưu → Projects. Chạy lại cùng thiết lập để tiếp tục. Bản xuất mới thay final.mp4 của dự án.")
                     .foregroundStyle(.secondary)
                 MainButton(title: "Tạo Review tự động / Tiếp tục", symbol: "film.stack", action: start)
-                    .disabled(startBlocker != nil)
+                    .disabled(startBlocker != nil || job.running)
                 if let startBlocker {
                     Text(startBlocker).foregroundStyle(.secondary)
                 }
@@ -170,6 +207,16 @@ struct MovieReview: View {
         }
         .onAppear {
             if let restored = try? JSONDecoder().decode(ReviewOptions.self, from: saved) { options = restored }
+        }
+        .sheet(isPresented: Binding(get: { reviewFolder != nil }, set: { if !$0 { reviewFolder = nil } })) {
+            if let reviewFolder { ScriptReview(folder: reviewFolder, busy: job.running, rerun: start) }
+        }
+        .onChange(of: job.running) { _, running in
+            // Open the first project waiting for approval once the batch has stopped.
+            if !running, reviewFolder == nil, let first = awaitingReview.first {
+                awaitingReview.removeAll()
+                reviewFolder = first
+            }
         }
         .sheet(isPresented: Binding(get: { timelineFolder != nil }, set: { if !$0 { timelineFolder = nil } })) {
             if let timelineFolder { SceneTimeline(folder: timelineFolder) }
@@ -202,6 +249,7 @@ struct MovieReview: View {
                 HStack {
                     Text(folder.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     Spacer()
+                    Button("Duyệt lời thoại") { reviewFolder = folder }
                     Button("Thay cảnh") { timelineFolder = folder }
                     Button("Kiểm tra") {
                         let report = folder.appending(path: "quality.txt")
@@ -274,15 +322,9 @@ struct MovieReview: View {
             } else {
                 if provider == "gemini" {
                     SecureField("Khóa Gemini API", text: $secret)
-                    TextField("Mô hình viết", text: $options.geminiModel)
                     if options.generateImages { TextField("Mô hình ảnh", text: $options.imageModel) }
                 } else if provider == "anthropic" {
                     SecureField("Khóa Anthropic API", text: $anthropicKey)
-                    TextField("Mô hình Claude", text: Binding(get: { options.claudeModel ?? "claude-sonnet-5-6" },
-                                                             set: { options.claudeModel = $0 }))
-                } else {
-                    TextField("Mô hình OpenAI", text: Binding(get: { options.openaiModel ?? "gpt-6-luna" },
-                                                            set: { options.openaiModel = $0 }))
                 }
                 Toggle("Gửi thêm ảnh mẫu để phân tích phim", isOn: $options.sendFrames)
                 Toggle("Chờ dịch vụ và tự dựng khi có kết quả", isOn: $options.waitCloud)
@@ -312,6 +354,40 @@ struct MovieReview: View {
         }
     }
 
+    private var writerModels: [(name: String, id: String)] {
+        switch provider {
+        case "claude", "anthropic":
+            [("Claude Opus 5.6", "claude-opus-5-6"), ("Claude Sonnet 5.6", "claude-sonnet-5-6"),
+             ("Claude Opus 5.5", "claude-opus-5-5")]
+        case "codex", "openai":
+            [("GPT-6.3 Astra", "gpt-6.3-astra"), ("GPT-6.2 Sol", "gpt-6.2-sol"),
+             ("GPT-6 Luna", "gpt-6-luna")]
+        case "gemini":
+            [("Gemini 3.8 Flash", "gemini-3.8-flash"), ("Gemini 4 Hydrogen", "gemini-4-hydrogen")]
+        default: []
+        }
+    }
+
+    @ViewBuilder
+    private var writerModelPicker: some View {
+        let models = writerModels
+        let custom = !isCLI && (editingModelID || !models.contains { $0.id == options.writerModel })
+        Picker("Mô hình viết", selection: Binding(
+            get: { custom ? nil : Optional(options.writerModel) },
+            set: { model in
+                editingModelID = model == nil
+                if let model { options.writerModel = model }
+            }
+        )) {
+            if isCLI { Text("Mặc định của CLI").tag(Optional("")) }
+            ForEach(models, id: \.id) { model in
+                Text(model.name).tag(Optional(model.id))
+            }
+            if !isCLI { Text("Nhập ID mô hình").tag(nil as String?) }
+        }
+        if custom { TextField("ID mô hình", text: $options.writerModel) }
+    }
+
     private var voices: some View {
         Section("Phụ đề và lồng tiếng") {
             Toggle("Chèn phụ đề vào video", isOn: $options.subtitles)
@@ -321,7 +397,26 @@ struct MovieReview: View {
                     Toggle("Điều chỉnh nhịp đọc theo cảm xúc từng câu",
                            isOn: Binding(get: { options.expressive == true }, set: { options.expressive = $0 }))
                 }
+                if provider != "local" {
+                    Toggle("Nhịp kiểu recap · đọc trước rồi cắt hình, mỗi shot 2–4 giây",
+                           isOn: Binding(get: { options.voiceFirst != false }, set: { options.voiceFirst = $0 }))
+                    if options.voiceFirst != false {
+                        if isCLI {
+                            Toggle("AI viết lại câu quá ngắn hoặc quá dài cho vừa cảnh",
+                                   isOn: Binding(get: { options.fitLines != false }, set: { options.fitLines = $0 }))
+                        }
+                        Text("Độ dài từng cảnh theo lời đọc thật, không còn khoảng lặng. Nếu vẫn thiếu thời lượng, ứng dụng chèn câu thoại gốc của phim khi bật giữ tiếng phim. Câu đã sửa tay trong SRT được giữ nguyên.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 VoiceOptions(voice: $options.voice, rate: $options.rate, gemini: provider == "gemini", openAI: provider != "local" && provider != "gemini")
+                HStack {
+                    Text("Nhịp giọng đọc")
+                    Spacer()
+                    Button("100%") { options.rate = 0 }
+                    Button("110%") { options.rate = 10 }
+                    Button("120%") { options.rate = 20 }
+                }
                 if provider == "gemini" {
                     Text("Giọng Gemini gửi từng câu đến Gemini TTS và có thể tính phí theo câu.")
                         .foregroundStyle(.secondary)
@@ -334,6 +429,10 @@ struct MovieReview: View {
                         .foregroundStyle(.secondary)
                 }
                 Toggle("Giữ tiếng phim và tự giảm âm lượng khi có lời đọc", isOn: $options.duck)
+                if options.duck {
+                    Toggle("Chèn thoại nhân vật để lấp thời lượng thiếu (giọng kể sẽ dừng lúc đó)",
+                           isOn: Binding(get: { options.originalQuotes == true }, set: { options.originalQuotes = $0 }))
+                }
             }
         }
     }
@@ -346,6 +445,7 @@ struct MovieReview: View {
 
     private func changeProvider(_ next: String) {
         guard next != provider else { return }
+        editingModelID = false
         options.writer = next
         options.sendFrames = false
         options.generateImages = false
@@ -375,20 +475,28 @@ struct MovieReview: View {
             guard var request = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             if !links.isEmpty { request["urls"] = links.joined(separator: "\n") }
             request["provider"] = provider
+            let writerModel = submitted.writerModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !writerModel.isEmpty { request["writerModel"] = writerModel }
+            request["voiceFirst"] = submitted.voiceFirst != false && submitted.voiceover && provider != "local"
+            request["fitLines"] = submitted.fitLines != false && isCLI
+            request["stopForReview"] = submitted.stopForReview != false
+            request["hardware"] = submitted.videoToolbox != false
+            request["originalQuotes"] = submitted.originalQuotes == true && submitted.duck
             if usesOpenAI { request["openaiKey"] = openaiKey.trimmingCharacters(in: .whitespacesAndNewlines) }
             switch provider {
-            case "gemini": request["apiKey"] = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+            case "gemini":
+                request["apiKey"] = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+                request["geminiModel"] = writerModel
             case "openai":
                 request["apiKey"] = request["openaiKey"]
-                request["writerModel"] = submitted.openaiModel ?? "gpt-6-luna"
             case "anthropic":
                 request["apiKey"] = anthropicKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                request["writerModel"] = submitted.claudeModel ?? "claude-sonnet-5-6"
             default: break
             }
             if submitted.useCast { request["cast"] = ["nam": submitted.actor, "nữ": submitted.actress] }
             saved = data
             projects = []
+            awaitingReview = []
             job.run("movieReview", request) { event in
                 if let paths = event.sources {
                     options.sources = paths
@@ -397,6 +505,7 @@ struct MovieReview: View {
                     saved = (try? JSONEncoder().encode(options)) ?? data
                 }
                 if let path = event.project, !projects.contains(path) { projects.append(path) }
+                if let path = event.review { awaitingReview.append(URL(filePath: path)) }
             }
         } catch { job.error = error.localizedDescription }
     }

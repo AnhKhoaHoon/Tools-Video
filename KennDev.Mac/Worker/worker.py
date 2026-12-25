@@ -53,6 +53,8 @@ def main():
     platform = request.get("platform")
     if platform in ("YouTube", "TikTok", "Bilibili") and action in ("download", "biliDownload"):
         folder /= platform
+    elif platform == "Tải video" and action == "download":
+        folder /= "Download film"
     if "urls" in request:
         urls = urls_for(request)
         request["url"] = urls[0]
@@ -62,7 +64,26 @@ def main():
     if action == "inspect":
         send(text=inspect_url(urls[0], request.get("episodePage")))
         return
+    if action in ("exportCuts", "minuteSummary") and not request.get("cutDestination"):
+        folder /= "Cut film"
+    elif action == "dubVideo":
+        folder /= "Lồng tiếng"
+    elif action == "filmNotes":
+        folder /= "Hiểu phim"
+    elif action == "writeNarration":
+        folder /= "Lời kể"
+    elif request.get("fromEditor") and action != "extractAudio":
+        folder /= "Chỉnh sửa phim"
+    if action in ("inspectCuts", "exportCuts"):
+        import interval_cutter
+        if action == "inspectCuts":
+            interval_cutter.inspect(request, send)
+        else:
+            interval_cutter.export(request, folder, send)
+        return
 
+    if action == "minuteSummary" and request.get("cutDestination"):
+        folder = Path(request["cutDestination"]).expanduser().resolve()
     folder.mkdir(parents=True, exist_ok=True)
     if action == "openMP4":
         source = Path(request["source"]).resolve()
@@ -82,7 +103,26 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".kenndev-", dir=folder) as scratch:
         work = Path(scratch)
         os.chdir(work)
-        if action == "biliDownload":
+        if action in ("dubVideo", "previewVoice", "editDubScript"):
+            import dubbing
+            result = dubbing.process(request, work, send)
+            if result:
+                send(path=str(save(result, folder)), cutProgress=1)
+        elif action == "filmNotes":
+            import film_notes
+            film_notes.create(request, folder, send)
+        elif action == "writeNarration":
+            import script_writer
+            result = script_writer.create(request, folder, work, send)
+            send(path=str(save(result, folder)), cutProgress=1)
+        elif action == "minuteSummary":
+            import minute_summary
+            result = minute_summary.create(request, work, send)
+            send(path=str(save(result, folder)), cutProgress=1)
+        elif action == "assembleShort":
+            from short_video import assemble
+            send(path=str(save(assemble(request, work, send), folder)))
+        elif action == "biliDownload":
             for index, url in enumerate(urls, 1):
                 staging = work / str(index)
                 staging.mkdir()

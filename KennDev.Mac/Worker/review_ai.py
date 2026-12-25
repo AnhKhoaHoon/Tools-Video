@@ -34,7 +34,26 @@ def executable(name):
     return path
 
 
-def write_cli(name, prompt, spec):
+def write_cli_for(req, name, prompt, spec):
+    model = req.get("writerModel") if name == provider(req) else None
+    if model:
+        return write_cli(name, prompt, spec, model=model)
+    return write_cli(name, prompt, spec)
+
+
+class TimedOut(ValueError):
+    pass
+
+
+def ask_codex(prompt, spec, images=()):
+    """A stalled connection never recovers by itself, so stop early and ask once more."""
+    try:
+        return write_cli("codex", prompt, spec, images=images, timeout=600)
+    except TimedOut:
+        return write_cli("codex", prompt, spec, images=images, timeout=900)
+
+
+def write_cli(name, prompt, spec, *, model=None, images=(), timeout=1800):
     env = {k: v for k, v in os.environ.items() if k not in
            ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_AUTH_TOKEN",
             "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "CODEX_THREAD_ID", "CLAUDECODE")}
@@ -51,15 +70,18 @@ def write_cli(name, prompt, spec):
             command = [executable(name), "exec", "--ephemeral", "--ignore-user-config",
                        "--skip-git-repo-check", "--sandbox", "read-only", "-c", "web_search=\"disabled\"",
                        *(arg for feature in disabled for arg in ("--disable", feature)),
+                       *(arg for image in images for arg in ("--image", str(image))),
                        "--output-schema", str(shape), "-o", str(output), "-"]
         else:
             command = [executable(name), "-p", "--safe-mode", "--tools", "", "--strict-mcp-config",
                        "--no-session-persistence", "--output-format", "json", "--json-schema", encoded]
+        if model:
+            command[2:2] = ["--model", model]
         try:
             process = subprocess.run(command, cwd=scratch, env=env, input=prompt,
-                                     text=True, capture_output=True, timeout=1800)
+                                     text=True, capture_output=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            raise ValueError(f"{NAMES[name]} vượt 30 phút. Hãy giảm thời lượng và thử lại.") from None
+            raise TimedOut(f"{NAMES[name]} vượt {timeout // 60} phút. Hãy giảm thời lượng và thử lại.") from None
         if process.returncode:
             diagnostic = (process.stderr + process.stdout).replace(prompt, "")
             if story.is_limit(diagnostic[-1500:]):
@@ -88,9 +110,11 @@ def generate(project, slots, transcript, req, frames, send):
     spec = schema(len(slots))
     if name in ("codex", "claude"):
         if req.get("storyMode"):
-            data = story.compose(project, name, prompt, slots, transcript, req, send, write_cli)
+            def writer(author, text, shape):
+                return write_cli_for(req, author, text, shape)
+            data = story.compose(project, name, prompt, slots, transcript, req, send, writer)
         else:
-            data = write_cli(name, prompt, spec)
+            data = write_cli_for(req, name, prompt, spec)
     else:
         from review_batch import batch
         data = batch(project, name, req, prompt, spec, frames)
